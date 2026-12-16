@@ -40,34 +40,6 @@
 
 Перетаскивайте фон для перемещения по доске. Для изменения масштаба удерживайте <kbd>Ctrl</kbd> и прокручивайте колесо мыши.
 
-## Хранение данных
-
-Обе версии используют папку **Документы\NoteeBox** в текущем профиле Windows. Для резервной копии закройте приложение и скопируйте папку целиком.
-
-| Файл | Содержимое |
-| --- | --- |
-| `notes.json` | Спейсы, заметки, даты и напоминания |
-| `settings.json` | Сочетание клавиш |
-| `boards/` | Отдельный JSON-файл для каждой доски |
-
-## Сборка
-
-Для сборки нужен .NET 10 SDK. Запуск из PowerShell в корне проекта.
-
-```powershell
-dotnet build NoteeBox.slnx
-dotnet run --project tests/NotesStore.Tests
-dotnet run --project src/NoteeBox.Desktop
-```
-
-Команда `./publish.ps1` создаёт автономную сборку и ZIP в `artifacts/`. Для установщика укажите путь к компилятору Inno Setup 6.7.4 с русской локализацией.
-
-```powershell
-./publish.ps1 -Iscc 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-```
-
-Для отдельного тестового профиля задайте переменную `NOTEEBOX_DATA_DIR` с абсолютным путём к другой папке. [Подробнее о переносе профиля](README.en.md#data).
-
 ## Лицензия
 
 © 2026 REEDN1GHT и участники NoteeBox. Проект распространяется под [GNU AGPL версии 3](LICENSE) (`AGPL-3.0-only`). [Сторонние компоненты](THIRD-PARTY-NOTICES.md) · [Логотип и палитра](brand/README.md)
