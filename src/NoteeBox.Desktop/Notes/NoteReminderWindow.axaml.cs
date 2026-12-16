@@ -1,46 +1,47 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
 using Avalonia.Styling;
 
 namespace NoteeBox.Desktop.Notes;
 
-public partial class NoteReminderWindow : Window
+public sealed partial class NoteReminderWindow : Window
 {
-    private readonly Action? _open;
-
     public NoteReminderWindow()
     {
         InitializeComponent();
-        BrandMark.Source = Product.Mark(ActualThemeVariant == ThemeVariant.Dark);
-        ActualThemeVariantChanged += (_, _) => BrandMark.Source = Product.Mark(ActualThemeVariant == ThemeVariant.Dark);
-        SizeChanged += (_, _) => PlaceBottomRight();
+        ProductName.Text = Product.DisplayName;
+        RefreshIcon();
+        ActualThemeVariantChanged += (_, _) => RefreshIcon();
+        Dismiss.Click += (_, _) => Close();
+        Opened += (_, _) => AnchorToWorkArea();
+        SizeChanged += (_, _) => AnchorToWorkArea();
     }
 
-    internal NoteReminderWindow(string text, Action open) : this()
+    internal NoteReminderWindow(string message, Action navigate) : this()
     {
-        _open = open;
-        UpdateText(text);
+        UpdateText(message);
+        ReadNote.Click += (_, _) =>
+        {
+            Close();
+            navigate();
+        };
     }
 
-    internal void UpdateText(string text) => NoteText.Text = text;
-
-    private void OnClose(object? sender, RoutedEventArgs e) => Close();
-
-    private void OnOpen(object? sender, RoutedEventArgs e)
+    internal void UpdateText(string message)
     {
-        Close();
-        _open?.Invoke();
+        Message.Text = message;
+        ToolTip.SetTip(Message, message.Length > 120 ? message : null);
     }
 
-    private void PlaceBottomRight()
+    private void RefreshIcon() => Logo.Source = Product.Mark(ActualThemeVariant == ThemeVariant.Dark);
+
+    private void AnchorToWorkArea()
     {
-        if (Screens.Primary is not { } screen)
-            return;
-        const int margin = 12;
-        var area = screen.WorkingArea;
-        var width = (int)Math.Ceiling(Bounds.Width * screen.Scaling);
-        var height = (int)Math.Ceiling(Bounds.Height * screen.Scaling);
-        Position = new PixelPoint(area.Right - width - margin, area.Bottom - height - margin);
+        var monitor = Screens.Primary;
+        if (monitor is null || ClientSize.Height <= 0) return;
+        var safe = monitor.WorkingArea;
+        var extent = PixelSize.FromSize(new Size(ClientSize.Width + 18, ClientSize.Height + 18), monitor.Scaling);
+        Position = new PixelPoint(safe.X + Math.Max(0, safe.Width - extent.Width),
+                                  safe.Y + Math.Max(0, safe.Height - extent.Height));
     }
 }

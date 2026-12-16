@@ -9,7 +9,8 @@ namespace NoteeBox.Desktop;
 
 internal sealed class GlobalShortcut : IDisposable
 {
-    private readonly QueuedGlobalHook _hook = new();
+    // Keep callbacks short. Only a matching shortcut is posted to the UI thread.
+    private readonly SimpleGlobalHook _hook = new();
     private volatile HotkeyBinding? _binding;
     private volatile bool _recording;
     private volatile bool _disposed;
@@ -28,11 +29,12 @@ internal sealed class GlobalShortcut : IDisposable
     public void Start()
     {
         var held = new HashSet<KeyCode>();
-        _hook.MouseMoved += (_, e) => { lock (_pointerLock) _lastPointer = new PixelPoint(e.Data.X, e.Data.Y); };
+        if (!OperatingSystem.IsWindows())
+            _hook.MouseMoved += (_, e) => { lock (_pointerLock) _lastPointer = new PixelPoint(e.Data.X, e.Data.Y); };
         _hook.KeyPressed += (_, e) =>
         {
             var key = e.Data.KeyCode;
-            if (!held.Add(key) || _recording || _binding is not { } binding)
+            if (_disposed || !held.Add(key) || _recording || _binding is not { } binding)
                 return;
             var name = key.ToString();
             if (!name.StartsWith("Vc", StringComparison.Ordinal) || !name.AsSpan(2).Equals(binding.Key, StringComparison.OrdinalIgnoreCase))

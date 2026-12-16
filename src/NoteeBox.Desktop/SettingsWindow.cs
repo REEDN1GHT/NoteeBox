@@ -30,7 +30,7 @@ internal sealed class SettingsWindow : Window
         _shortcut = shortcut;
         _save = save;
         Title = $"{Product.DisplayName} · {text["app.settings"]}";
-        Width = 480;
+        Width = 528;
         MinWidth = 350;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -122,7 +122,7 @@ internal sealed class SettingsWindow : Window
             SetRecording(false);
             return;
         }
-        if (KeyNames.ToHookName(e.Key) is not { } name)
+        if (ShortcutKeys.Capture(e.Key) is not { } name)
             return;
         e.Handled = true;
         if (e.Key is < Key.F1 or > Key.F24 && (e.KeyModifiers & (KeyModifiers.Alt | KeyModifiers.Control | KeyModifiers.Meta)) == 0)

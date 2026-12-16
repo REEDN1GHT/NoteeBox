@@ -14,7 +14,7 @@ internal sealed record HotkeyBinding(string Key, KeyModifiers Modifiers)
             Modifiers.HasFlag(KeyModifiers.Alt) ? (OperatingSystem.IsMacOS() ? "Option" : "Alt") : null,
             Modifiers.HasFlag(KeyModifiers.Shift) ? "Shift" : null,
             Modifiers.HasFlag(KeyModifiers.Meta) ? (OperatingSystem.IsMacOS() ? "Cmd" : OperatingSystem.IsLinux() ? "Super" : "Win") : null,
-            KeyNames.Display(Key),
+            ShortcutKeys.Label(Key),
         }.OfType<string>());
 }
 

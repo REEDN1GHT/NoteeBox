@@ -1,31 +1,26 @@
-<Window xmlns="https://github.com/avaloniaui"
+<Window x:Class="NoteeBox.Desktop.Notes.NoteReminderWindow"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="NoteeBox.Desktop.Notes.NoteReminderWindow"
-        Title="{DynamicResource notes.reminder_title}"
-        Width="360"
-        SizeToContent="Height"
-        WindowDecorations="None"
-        Background="Transparent"
-        TransparencyLevelHint="Transparent"
-        Topmost="True"
-        ShowInTaskbar="False"
-        ShowActivated="False"
-        CanResize="False">
-  <Border Classes="card" Margin="10" Padding="16,12,12,14">
-    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="6">
-        <Button Grid.Column="1" Classes="icon" Padding="0" Width="32" MinHeight="32" Click="OnClose"
-                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                AutomationProperties.Name="{DynamicResource common.close}">
-          <PathIcon Width="12" Height="12" Data="M5.5 4 L12 10.5 L18.5 4 L20 5.5 L13.5 12 L20 18.5 L18.5 20 L12 13.5 L5.5 20 L4 18.5 L10.5 12 L4 5.5 Z" />
-        </Button>
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Image x:Name="BrandMark" Width="20" Height="20" />
-          <TextBlock Classes="label" VerticalAlignment="Center" Text="{DynamicResource notes.reminder_title}" />
-        </StackPanel>
-        <TextBlock x:Name="NoteText" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,4,0"
-                   FontSize="15" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="4" />
-        <Button Grid.Row="2" Grid.ColumnSpan="2" Classes="primary" HorizontalAlignment="Left" Margin="0,4,0,0"
-                Click="OnOpen" Content="{DynamicResource notes.reminder_open}" />
-    </Grid>
+        xmlns="https://github.com/avaloniaui"
+        Title="{DynamicResource notes.reminder_title}" Width="388" SizeToContent="Height"
+        CanResize="False" ShowActivated="False" ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual" WindowDecorations="None"
+        TransparencyLevelHint="Transparent" Background="#00000000">
+  <Border CornerRadius="16" BorderBrush="{DynamicResource NoteDivider}"
+          Background="{DynamicResource NotePaper}" BorderThickness="1" Padding="18">
+    <StackPanel Spacing="13">
+      <DockPanel>
+        <Image Name="Logo" Width="24" Height="24" Margin="0,0,10,0"/>
+        <TextBlock Classes="caption" VerticalAlignment="Center"
+                   DockPanel.Dock="Right" Text="{DynamicResource notes.reminder_title}"/>
+        <TextBlock Name="ProductName" VerticalAlignment="Center" FontWeight="Bold" FontSize="16"/>
+      </DockPanel>
+      <TextBlock Name="Message" FontSize="16" LineHeight="22" MaxLines="5"
+                 TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+      <WrapPanel HorizontalAlignment="Right">
+        <Button Name="Dismiss" IsCancel="True" Classes="ghost" Margin="0,0,6,0"
+                Content="{DynamicResource common.close}"/>
+        <Button Name="ReadNote" IsDefault="True" Classes="primary" Content="{DynamicResource notes.reminder_open}"/>
+      </WrapPanel>
+    </StackPanel>
   </Border>
 </Window>

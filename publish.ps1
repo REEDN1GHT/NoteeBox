@@ -16,7 +16,7 @@ try {
     }
     $notices = New-Item -ItemType Directory -Force -Path 'artifacts/NoteeBox/LICENSES'
     Copy-Item -Path 'LICENSES/*.txt' -Destination $notices.FullName -Force
-    Compress-Archive -LiteralPath ($files.FullName + @($notices.FullName)) -DestinationPath 'artifacts/NoteeBox-win-x64.zip' -Force
+    Compress-Archive -LiteralPath ($files.FullName + @((Resolve-Path 'LICENSES').Path)) -DestinationPath 'artifacts/NoteeBox-win-x64.zip' -Force
     Get-Item -LiteralPath 'artifacts/NoteeBox/NoteeBox.exe', 'artifacts/NoteeBox-win-x64.zip'
     if ($Iscc) {
         & $Iscc /Qp 'installer/NoteeBox.iss'

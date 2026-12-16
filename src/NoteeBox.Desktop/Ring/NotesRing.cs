@@ -1,4 +1,3 @@
-// Rendering follows the Filee donut's proportions and open motion. See the project notices.
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
@@ -54,16 +53,14 @@ internal sealed class NotesRing
             if (_window == window)
                 Close();
         };
-        var screen = window.Screens.ScreenFromPoint(cursor) ?? window.Screens.Primary;
-        if (screen is not null)
+        if ((window.Screens.ScreenFromPoint(cursor) ?? window.Screens.Primary) is { } display)
         {
-            var area = screen.WorkingArea;
-            var scale = OperatingSystem.IsMacOS() ? 1 : screen.Scaling;
-            var frame = Math.Min((int)Math.Ceiling(RingSurface.Frame * scale), Math.Min(area.Width, area.Height));
-            window.Width = window.Height = frame / scale;
-            window.Position = new PixelPoint(
-                Math.Clamp(cursor.X - frame / 2, area.X, area.Right - frame),
-                Math.Clamp(cursor.Y - frame / 2, area.Y, area.Bottom - frame));
+            var work = display.WorkingArea;
+            var density = OperatingSystem.IsMacOS() ? 1d : display.Scaling;
+            var extent = Math.Min(Math.Min(work.Width, work.Height), (int)Math.Round(density * RingSurface.Frame));
+            int Fit(int mouse, int start, int end) => Math.Clamp(mouse - extent / 2, start, end - extent);
+            window.Width = window.Height = extent / density;
+            window.Position = new PixelPoint(Fit(cursor.X, work.X, work.Right), Fit(cursor.Y, work.Y, work.Bottom));
         }
         _window = window;
         window.Show();
@@ -83,8 +80,8 @@ internal sealed class NotesRing
     {
         public const int Frame = 344;
         private const double Outer = 150;
-        private const double Inner = Outer * 0.42;
-        private const double OpenDuration = 0.30;
+        private const double Inner = 63;
+        private const double OpenDuration = 0.26;
         private const double Stagger = 0.016;
         private const double PopOut = 7;
         private static readonly Point Center = new(Frame / 2.0, Frame / 2.0);
@@ -110,7 +107,7 @@ internal sealed class NotesRing
         private readonly string _title;
         private readonly string _closeHint;
         private readonly RingOption[] _options;
-        private readonly StreamGeometry[] _wedges;
+        private readonly RadialLayout _layout;
         private readonly double[] _hover;
         private readonly Action<int> _choose;
         private readonly DispatcherTimer _timer;
@@ -127,7 +124,7 @@ internal sealed class NotesRing
             _options = options;
             _choose = choose;
             _hover = new double[options.Length];
-            _wedges = Enumerable.Range(0, options.Length).Select(i => CreateWedge(i, options.Length)).ToArray();
+            _layout = new RadialLayout(options.Length, Center, Inner, Outer);
             Focusable = true;
             ActualThemeVariantChanged += (_, _) => InvalidateVisual();
             AutomationProperties.SetName(this, title);
@@ -221,10 +218,7 @@ internal sealed class NotesRing
             if (_options.Length == 0 || VisualScale <= 0)
                 return -1;
             var delta = (pointer - new Point(Bounds.Width / 2, Bounds.Height / 2)) / VisualScale;
-            var distance = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
-            return distance >= Inner && distance <= Outer + PopOut
-                ? RingGeometry.IndexAt(RingGeometry.AngleOf(default, new Point(delta.X, delta.Y)), _options.Length)
-                : -1;
+            return _layout.Pick(delta.X, delta.Y, PopOut);
         }
 
         private void SelectNext(int step)
@@ -287,33 +281,34 @@ internal sealed class NotesRing
             {
                 var open = EaseOut(Math.Clamp((time - index * Stagger) / OpenDuration, 0, 1));
                 var hover = _hover[index];
-                var mid = RingGeometry.MidAngle(index, _options.Length);
-                var offset = RingGeometry.PointAt(default, hover * PopOut, mid);
+                var sector = _layout[index];
+                var offset = sector.Direction * (hover * PopOut);
                 var size = (0.78 + 0.22 * open) * (1 + hover * 0.025);
                 using var transform = context.PushTransform(Matrix.CreateTranslation(-Center.X, -Center.Y) *
                     Matrix.CreateRotation((1 - open) * -0.12) * Matrix.CreateScale(size, size) *
                     Matrix.CreateTranslation(Center.X + offset.X, Center.Y + offset.Y));
                 using var fade = context.PushOpacity(open);
                 using (context.PushOpacity(0.96))
-                    context.DrawGeometry(palette.Surface, palette.Border, _wedges[index]);
+                    context.DrawGeometry(palette.Surface, palette.Border, sector.Shape);
                 if (hover > 0)
                 {
                     using var highlight = context.PushOpacity(hover);
-                    context.DrawGeometry(palette.Accent, null, _wedges[index]);
+                    context.DrawGeometry(palette.Accent, null, sector.Shape);
                 }
-                var label = RingGeometry.PointAt(Center, (Inner + Outer) / 2, mid);
+                var label = Center + sector.Direction * ((Outer + Inner) / 2);
                 DrawLabel(context, _options[index], label, hover > 0.55 ? palette.OnAccent : palette.Text);
             }
 
             context.DrawEllipse(palette.Surface, palette.Border, Center, Inner - 6, Inner - 6);
-            var title = Text(_title, Semibold, 14, palette.Text, 94, 2);
-            var hint = Text(_closeHint, Regular, 11.5, palette.Secondary, 94, 1);
+            const double titleWidth = 94;
+            var title = Text(_title, Semibold, 14, palette.Text, titleWidth, 2);
+            var hint = Text(_closeHint, Regular, 11.5, palette.Secondary, titleWidth, 1);
             const double markSize = 25;
             var top = Center.Y - (markSize + 6 + title.Height + hint.Height + 2) / 2;
             context.DrawImage(Product.Mark(palette == Dark), new Rect(Center.X - markSize / 2, top, markSize, markSize));
-            top += markSize + 6;
-            DrawCentered(context, title, Center.X, top);
-            DrawCentered(context, hint, Center.X, top + title.Height + 2);
+            var textOrigin = new Point(Center.X - titleWidth * .5, top + markSize + 6);
+            context.DrawText(title, textOrigin);
+            context.DrawText(hint, textOrigin + new Vector(0, title.Height + 2));
         }
 
         private void DrawLabel(DrawingContext context, RingOption option, Point center, IBrush brush)
@@ -328,7 +323,7 @@ internal sealed class NotesRing
                 using var offset = context.PushTransform(Matrix.CreateTranslation(center.X - 8, top));
                 context.DrawGeometry(null, new Pen(brush, 1.55, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), icon);
             }
-            DrawCentered(context, text, center.X, top + iconHeight);
+            context.DrawText(text, new Point(center.X - limit * .5, top + iconHeight));
         }
 
         private FormattedText Text(string text, Typeface face, double size, IBrush brush, double width, int lines)
@@ -344,9 +339,6 @@ internal sealed class NotesRing
             };
         }
 
-        private static void DrawCentered(DrawingContext context, FormattedText text, double centerX, double top) =>
-            context.DrawText(text, new Point(centerX - text.MaxTextWidth / 2, top));
-
         private static IBrush GetAccentForeground(Color color)
         {
             static double Linearize(byte channel)
@@ -359,38 +351,6 @@ internal sealed class NotesRing
         }
 
         private static double EaseOut(double value) => 1 - Math.Pow(1 - value, 3);
-
-        private static StreamGeometry CreateWedge(int index, int count)
-        {
-            var geometry = new StreamGeometry();
-            using var path = geometry.Open();
-            if (count == 1)
-            {
-                path.SetFillRule(FillRule.EvenOdd);
-                foreach (var radius in new[] { Outer, Inner })
-                {
-                    var top = Center - new Vector(0, radius);
-                    var bottom = Center + new Vector(0, radius);
-                    path.BeginFigure(top, true);
-                    path.ArcTo(bottom, new Size(radius, radius), 0, false, SweepDirection.Clockwise);
-                    path.ArcTo(top, new Size(radius, radius), 0, false, SweepDirection.Clockwise);
-                    path.EndFigure(true);
-                }
-                return geometry;
-            }
-            var outline = RingGeometry.Wedge(Center, Inner, Outer, RingGeometry.MidAngle(index, count), RingGeometry.Span(count), 3, 8);
-            path.BeginFigure(outline.Start, true);
-            foreach (var step in outline.Steps)
-            {
-                if (step.IsArc)
-                    path.ArcTo(step.To, new Size(step.ArcRadius, step.ArcRadius), 0, step.IsLargeArc,
-                        step.Clockwise ? SweepDirection.Clockwise : SweepDirection.CounterClockwise);
-                else
-                    path.LineTo(step.To);
-            }
-            path.EndFigure(true);
-            return geometry;
-        }
 
         private sealed class Palette(string surface, string text, string secondary, string border, Color accent)
         {

@@ -1,30 +1,58 @@
-# <img src="brand/fold/NoteeBox-fold-light.svg" alt="" width="34"> NoteeBox
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cover-dark.png">
+  <img src="docs/images/cover-light.png" width="100%" alt="NoteeBox — заметки, календарь и доски для Windows. Ctrl + Alt + N открывает меню у курсора.">
+</picture>
 
-[Download for Windows x64](https://github.com/REEDN1GHT/NoteeBox/releases/latest) · [Русская версия](#установка)
+<p align="center">
+  <a href="https://github.com/REEDN1GHT/NoteeBox/releases/latest/download/NoteeBox-Setup-win-x64.exe"><strong>Скачать для Windows x64</strong></a> ·
+  <a href="https://github.com/REEDN1GHT/NoteeBox/releases/latest/download/NoteeBox-win-x64.zip">Portable ZIP</a> ·
+  <a href="https://github.com/REEDN1GHT/NoteeBox/releases">Все версии</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-Run `NoteeBox-Setup-win-x64.exe` to install for the current Windows user or extract the portable ZIP. Both versions use the same local Documents profile. Exit an earlier copy from the tray before launching an update.
+**NoteeBox** позволяет записать мысль прямо у курсора. Нажмите <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>, выберите спейс в кольце и введите текст. Сохраните заметку сочетанием <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Данные остаются на компьютере, аккаунт не нужен.
 
-Desktop notes and reminders with a radial menu at the pointer. Press **Ctrl+Alt+N** and choose **Add space** to create your first space. Pick a space to write a note. Open **Calendar** from the ring or tray to see the same notes in the browser. The calendar server listens on the loopback address while the application is open.
+## Первый запуск
 
-Open **Boards** in the web sidebar and choose **New board**. Give the board a name and optionally select a calendar date. Use the pencil beside the title to rename the board, change or remove its date, or delete it. You can also create a board from the calendar. Multiple boards can share a date.
+1. Установите NoteeBox или распакуйте ZIP и запустите `NoteeBox.exe`. Перед обновлением закройте старую версию через значок в трее.
+2. Откройте кольцо и выберите **Добавить спейс**. Например, создайте «Проекты» и «Личное». Горячую клавишу можно поменять в настройках.
+3. Откройте **Календарь** через кольцо или трей. В браузере появятся заметки, календарь и доски. Для работы этой страницы и напоминаний оставьте NoteeBox в трее.
 
-Double-click empty space to add a sticky note, drag its top bar to move it, and choose **Connect** followed by another sticky note to draw a line. Repeat to remove the line. Drag the background to pan and use Ctrl + mouse wheel to zoom. The app saves boards automatically.
+## Заметки по спейсам
 
-Record, clear or restore the global shortcut in **Settings**. Keep the application running in the tray for reminders. Pending reminders appear when it starts again.
+Конверт отмечает заметку прочитанной, колокольчик задаёт или отключает напоминание. Время сохраняется, даже когда уведомления выключены. Новые записи остаются вверху списка.
 
-The envelope marks a note read or unread. The bell sets a reminder or mutes it without clearing its time. Notes stay sorted by creation date. To remove a space, select it, click the pencil and choose **Delete**. You can move its notes into another space, create a destination, or permanently delete them. The default is to keep the notes.
+![Спейс «Проекты» с поиском, фильтром и действиями для каждой заметки](docs/images/notes.png)
 
-## Установка
+Чтобы удалить спейс, выберите его и нажмите на карандаш. Заметки можно перенести вместе с датами и напоминаниями в существующий или новый спейс. Для удаления всех записей нужно явно выбрать этот вариант.
 
-Скачайте [последний выпуск](https://github.com/REEDN1GHT/NoteeBox/releases/latest). Для установки запустите `NoteeBox-Setup-win-x64.exe`. Для запуска без установки распакуйте ZIP и откройте `NoteeBox.exe`. Перед обновлением закройте предыдущую версию через трей.
+## Календарь и напоминания
 
-Нажмите **Ctrl+Alt+N**, создайте спейс и выберите его в кольце. Горячую клавишу можно поменять в настройках. Календарь, заметки и доски открываются через пункт «Календарь». Для получения напоминаний оставьте приложение в трее.
+Дата события и время напоминания задаются отдельно. Например, встречу можно поставить на 17:00 и попросить напомнить о ней за 15 минут. Выберите день, чтобы увидеть его заметки и связанные доски.
 
-Конверт меняет отметку о прочтении, колокольчик управляет напоминанием. В начале списка остаются новые заметки. Чтобы удалить спейс, выберите его и нажмите на карандаш. Перед удалением можно перенести все записи с датами и напоминаниями в существующий или новый спейс.
+![Расписание на декабрь с заметками за выбранный день и ближайшими напоминаниями](docs/images/calendar.png)
 
-## Build
+## Доски
 
-Build and run with the .NET 10 SDK.
+Создайте доску в разделе **Доски** или сразу из календаря. Дата необязательна. Дважды щёлкните по свободному месту, чтобы добавить стикер. Для связи выберите **Связать** и укажите второй стикер. Изменения сохраняются автоматически.
+
+![План фотокниги «Город после дождя» с цветными стикерами и связями](docs/images/board.png)
+
+Перетаскивайте фон для перемещения по доске. Для изменения масштаба удерживайте <kbd>Ctrl</kbd> и прокручивайте колесо мыши.
+
+## Хранение данных
+
+Обе версии используют папку **Документы\NoteeBox** в текущем профиле Windows. Для резервной копии закройте приложение и скопируйте папку целиком.
+
+| Файл | Содержимое |
+| --- | --- |
+| `notes.json` | Спейсы, заметки, даты и напоминания |
+| `settings.json` | Сочетание клавиш |
+| `boards/` | Отдельный JSON-файл для каждой доски |
+
+## Сборка
+
+Для сборки нужен .NET 10 SDK. Запуск из PowerShell в корне проекта.
 
 ```powershell
 dotnet build NoteeBox.slnx
@@ -32,24 +60,14 @@ dotnet run --project tests/NotesStore.Tests
 dotnet run --project src/NoteeBox.Desktop
 ```
 
-Run `./publish.ps1` in PowerShell to build a standalone Windows x64 executable in `artifacts/NoteeBox` and package it with the license files in `artifacts/NoteeBox-win-x64.zip`.
-
-To build the bilingual installer as well, install Inno Setup 6.7.4 with Russian language support and run the following command from PowerShell.
+Команда `./publish.ps1` создаёт автономную сборку и ZIP в `artifacts/`. Для установщика укажите путь к компилятору Inno Setup 6.7.4 с русской локализацией.
 
 ```powershell
 ./publish.ps1 -Iscc 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
 
-## Data
+Для отдельного тестового профиля задайте переменную `NOTEEBOX_DATA_DIR` с абсолютным путём к другой папке. [Подробнее о переносе профиля](README.en.md#data).
 
-The default profile is in the Windows **Documents** known folder under `NoteeBox`. This follows folder redirection. `notes.json` holds spaces, notes and reminders, `settings.json` holds the global shortcut, and `boards/` holds one JSON file per board. New boards use stable IDs. Existing date-named boards open in place and keep their calendar links until you change them. Back up the entire folder to keep all three.
+## Лицензия
 
-On upgrade, exit the previous app before starting NoteeBox. An existing `Documents\NoteeBox` profile always wins. On first launch NoteeBox can copy an earlier `Documents\Notee` profile, including empty spaces. Older `%APPDATA%\Notee` profiles are used only when both Documents folders are missing. That fallback imports settings, boards, and the notes file if it contains notes. New profiles start without sample spaces or Filee imports.
-
-For an isolated development or test profile, set `NOTEEBOX_DATA_DIR` to a separate absolute path for that process. This skips migration. The old `NOTEE_DATA_DIR` variable remains a fallback.
-
-See the [brand kit](brand/README.md) for the folded N logo, colors and source assets. Desktop branding lives in [`Product.cs`](src/NoteeBox.Desktop/Product.cs) and [`Assets/Brand`](src/NoteeBox.Desktop/Assets/Brand). The web dashboard embeds the two SVG variants in the executable.
-
-## License
-
-Copyright © 2026 REEDN1GHT and NoteeBox contributors. NoteeBox is distributed under the [GNU Affero General Public License version 3 only](LICENSE) (`AGPL-3.0-only`), without warranty. The portions adapted from Filee retain their [MIT notice](LICENSES/Filee-MIT.txt). See [third-party notices](THIRD-PARTY-NOTICES.md) for bundled components.
+© 2026 REEDN1GHT и участники NoteeBox. Проект распространяется под [GNU AGPL версии 3](LICENSE) (`AGPL-3.0-only`). [Сторонние компоненты](THIRD-PARTY-NOTICES.md) · [Логотип и палитра](brand/README.md)

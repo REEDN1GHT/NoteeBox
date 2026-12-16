@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,10 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Resources.ThemeDictionaries[ThemeVariant.Light] = Palette(Product.Accent,
+            "#F1F4FF", "#FFFFFF", "#111E45", "#536183", "#D5DEF5", "#AC253E", "#1B40CF", "#FFFFFF");
+        Resources.ThemeDictionaries[ThemeVariant.Dark] = Palette(Product.DarkAccent,
+            "#101831", "#16203B", "#F0F4FF", "#B1BDDE", "#314267", "#FFA1AF", "#A6BBFF", "#101831");
         Name = Product.DisplayName;
         Resources["SystemAccentColor"] = Product.Accent;
         ApplyBrand();
@@ -36,6 +41,20 @@ public partial class App : Application
         _text = new Texts(Program.Language);
         _text.AddTo(Resources);
     }
+
+    private static ResourceDictionary Palette(Color action, string canvas, string paper,
+        string ink, string muted, string divider, string error, string hover, string actionText) => new()
+    {
+        ["NoteAction"] = new SolidColorBrush(action),
+        ["NoteCanvas"] = Brush.Parse(canvas),
+        ["NotePaper"] = Brush.Parse(paper),
+        ["NoteInk"] = Brush.Parse(ink),
+        ["NoteMuted"] = Brush.Parse(muted),
+        ["NoteDivider"] = Brush.Parse(divider),
+        ["NoteError"] = Brush.Parse(error),
+        ["NoteActionHover"] = Brush.Parse(hover),
+        ["NoteActionText"] = Brush.Parse(actionText)
+    };
 
     private void ApplyBrand()
     {

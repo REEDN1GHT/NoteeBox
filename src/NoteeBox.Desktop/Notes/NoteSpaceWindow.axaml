@@ -4,13 +4,13 @@
         Title="{DynamicResource notes.add_space}"
         Width="370" Height="170" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterScreen">
-  <StackPanel Background="{DynamicResource ContentBrush}" Spacing="0">
+  <StackPanel Background="{DynamicResource NotePaper}" Spacing="0">
     <StackPanel Margin="20,18,20,16" Spacing="8">
       <TextBlock Classes="label" Text="{DynamicResource notes.space_name}" />
       <TextBox x:Name="NameBox" AutomationProperties.Name="{DynamicResource notes.space_name}" />
       <TextBlock x:Name="Error" Classes="caption danger" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
-    <Border BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="20,10">
+    <Border BorderBrush="{DynamicResource NoteDivider}" BorderThickness="0,1,0,0" Padding="20,10">
       <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="6">
         <Button Classes="ghost" Content="{DynamicResource common.cancel}" Click="OnCancel" IsCancel="True" />
         <Button Classes="primary" Content="{DynamicResource notes.add_space}" Click="OnSave" IsDefault="True" />
