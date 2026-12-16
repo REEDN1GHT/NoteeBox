@@ -1,0 +1,167 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+
+namespace NoteeBox.Desktop;
+
+internal sealed class SettingsWindow : Window
+{
+    private readonly Texts _text;
+    private readonly GlobalShortcut _shortcut;
+    private readonly Action<HotkeyBinding?> _save;
+    private readonly Button _record;
+    private readonly Button _reset;
+    private readonly Button _clear;
+    private readonly TextBlock _binding;
+    private readonly TextBlock _status;
+    private readonly TextBlock _hookStatus;
+    private bool _recording;
+    private Key? _recorded;
+
+    public SettingsWindow(Texts text, GlobalShortcut shortcut, Action<HotkeyBinding?> save, Action openMenu, Action openCalendar)
+    {
+        _text = text;
+        _shortcut = shortcut;
+        _save = save;
+        Title = $"{Product.DisplayName} · {text["app.settings"]}";
+        Width = 480;
+        MinWidth = 350;
+        SizeToContent = SizeToContent.Height;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        _binding = new TextBlock { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        _status.Classes.Add("caption");
+        _hookStatus = new TextBlock { Text = text["app.hook_failed"], TextWrapping = TextWrapping.Wrap, IsVisible = shortcut.Failed };
+        _hookStatus.Classes.Add("caption");
+        _record = MakeButton(text["app.record"], () => SetRecording(!_recording));
+        _record.LostFocus += (_, _) => SetRecording(false);
+
+        var bindingValue = new Border { Child = _binding, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 6) };
+        bindingValue.Classes.Add("shortcut-value");
+        _reset = MakeButton(text["app.default"], () => SaveBinding(HotkeyBinding.Default));
+        _clear = MakeButton(text["app.clear"], () => SaveBinding(null));
+        var shortcutActions = new WrapPanel { Children = { bindingValue, _record, _reset, _clear } };
+        foreach (var button in shortcutActions.Children.OfType<Button>())
+            button.Margin = new Thickness(0, 0, 6, 6);
+
+        var mark = new Image { Width = 32, Height = 32, Source = Product.Mark(ActualThemeVariant == ThemeVariant.Dark) };
+        ActualThemeVariantChanged += (_, _) => mark.Source = Product.Mark(ActualThemeVariant == ThemeVariant.Dark);
+        var heading = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 10,
+            Children = { mark, new TextBlock { Text = Product.DisplayName, VerticalAlignment = VerticalAlignment.Center,
+                FontSize = 25, FontWeight = FontWeight.Bold, LetterSpacing = -0.75 } }
+        };
+        var shortcutHeading = new TextBlock { Text = text["notes.shortcut_title"] };
+        shortcutHeading.Classes.Add("label");
+        var shortcutSection = new StackPanel { Spacing = 8, Children = { shortcutHeading, shortcutActions, _status, _hookStatus } };
+        var separator = new Border();
+        separator.Classes.Add("rule");
+        var menu = MakeButton(text["app.open_menu"], openMenu);
+        menu.Classes.Add("primary");
+        var actions = new WrapPanel { Children = { menu, MakeButton(text["app.open_calendar"], openCalendar) } };
+        if (Product.SupportUrl is { } url)
+            actions.Children.Add(MakeButton(text["app.support"], () => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose()));
+        foreach (var button in actions.Children.OfType<Button>())
+            button.Margin = new Thickness(0, 0, 8, 6);
+        var top = new StackPanel { Spacing = 18, Children = { heading, actions } };
+        Content = new StackPanel { Spacing = 16, Margin = new Thickness(24), Children = { top, separator, shortcutSection } };
+
+        AddHandler(KeyDownEvent, OnCapture, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnRelease, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => SetRecording(false);
+        Closed += (_, _) => { SetRecording(false); shortcut.Unavailable -= OnHookUnavailable; };
+        shortcut.Unavailable += OnHookUnavailable;
+        RefreshBinding();
+    }
+
+    private static Button MakeButton(string label, Action click)
+    {
+        var button = new Button { Content = label };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private void OnHookUnavailable() => _hookStatus.IsVisible = true;
+
+    private void SetRecording(bool active)
+    {
+        _recording = active;
+        _recorded = null;
+        _shortcut.Recording = active;
+        if (active)
+        {
+            _record.Focus();
+            SetStatus(null);
+        }
+        RefreshBinding();
+    }
+
+    private void RefreshBinding()
+    {
+        _binding.Text = _recording ? _text["app.capturing"] : _shortcut.Binding?.Label ?? _text["app.disabled"];
+        _record.Content = _text[_recording ? "common.cancel" : "app.record"];
+        AutomationProperties.SetName(_record, _text[_recording ? "common.cancel" : "notes.shortcut_record"]);
+        _reset.IsVisible = _clear.IsVisible = !_recording;
+    }
+
+    private void OnCapture(object? sender, KeyEventArgs e)
+    {
+        if (!_recording)
+            return;
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            SetRecording(false);
+            return;
+        }
+        if (KeyNames.ToHookName(e.Key) is not { } name)
+            return;
+        e.Handled = true;
+        if (e.Key is < Key.F1 or > Key.F24 && (e.KeyModifiers & (KeyModifiers.Alt | KeyModifiers.Control | KeyModifiers.Meta)) == 0)
+        {
+            SetStatus(_text[OperatingSystem.IsMacOS() ? "notes.shortcut_modifiers_macos" : "notes.shortcut_modifiers"], true);
+            return;
+        }
+        _recording = false;
+        _recorded = e.Key;
+        SaveBinding(new HotkeyBinding(name, e.KeyModifiers));
+    }
+
+    private void OnRelease(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == _recorded)
+        {
+            e.Handled = true;
+            SetRecording(false);
+        }
+    }
+
+    private void SaveBinding(HotkeyBinding? binding)
+    {
+        try
+        {
+            _save(binding);
+            SetStatus(_text["app.saved"]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus(_text["app.save_failed"], true);
+        }
+        RefreshBinding();
+    }
+
+    private void SetStatus(string? text, bool error = false)
+    {
+        _status.Text = text;
+        _status.IsVisible = text is not null;
+        _status.Classes.Set("danger", error);
+    }
+}

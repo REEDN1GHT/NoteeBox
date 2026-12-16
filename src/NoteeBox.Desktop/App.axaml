@@ -1,0 +1,91 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="NoteeBox.Desktop.App" RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="SurfaceBrush">#f1f4ff</SolidColorBrush>
+        <SolidColorBrush x:Key="ContentBrush">#ffffff</SolidColorBrush>
+        <SolidColorBrush x:Key="PanelBrush">#e8eeff</SolidColorBrush>
+        <SolidColorBrush x:Key="CardBrush">#ffffff</SolidColorBrush>
+        <SolidColorBrush x:Key="SubtleBorderBrush">#d5def5</SolidColorBrush>
+        <SolidColorBrush x:Key="InkBrush">#111e45</SolidColorBrush>
+        <SolidColorBrush x:Key="ActionBrush">#244eeb</SolidColorBrush>
+        <SolidColorBrush x:Key="ActionHoverBrush">#1B40CF</SolidColorBrush>
+        <SolidColorBrush x:Key="OnActionBrush">#FFFFFF</SolidColorBrush>
+        <SolidColorBrush x:Key="TextSecondaryBrush">#536183</SolidColorBrush>
+        <SolidColorBrush x:Key="DangerBrush">#AC253E</SolidColorBrush>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="SurfaceBrush">#101831</SolidColorBrush>
+        <SolidColorBrush x:Key="ContentBrush">#16203b</SolidColorBrush>
+        <SolidColorBrush x:Key="PanelBrush">#1c2849</SolidColorBrush>
+        <SolidColorBrush x:Key="CardBrush">#16203b</SolidColorBrush>
+        <SolidColorBrush x:Key="SubtleBorderBrush">#314267</SolidColorBrush>
+        <SolidColorBrush x:Key="InkBrush">#f0f4ff</SolidColorBrush>
+        <SolidColorBrush x:Key="ActionBrush">#91a9ff</SolidColorBrush>
+        <SolidColorBrush x:Key="ActionHoverBrush">#A6BBFF</SolidColorBrush>
+        <SolidColorBrush x:Key="OnActionBrush">#101831</SolidColorBrush>
+        <SolidColorBrush x:Key="TextSecondaryBrush">#b1bdde</SolidColorBrush>
+        <SolidColorBrush x:Key="DangerBrush">#FFA1AF</SolidColorBrush>
+      </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window">
+      <Setter Property="Icon" Value="{DynamicResource WindowMark}" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Border.shortcut-value">
+      <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="Border.rule">
+      <Setter Property="Background" Value="{DynamicResource SubtleBorderBrush}" />
+      <Setter Property="Height" Value="1" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.h2">
+      <Setter Property="FontSize" Value="23" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.danger">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource ActionBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnActionBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ActionHoverBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource OnActionBrush}" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ActionBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource OnActionBrush}" />
+    </Style>
+    <Style Selector="Button.icon, Button.ghost">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+  </Application.Styles>
+</Application>

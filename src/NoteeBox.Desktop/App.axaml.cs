@@ -1,0 +1,200 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Microsoft.Extensions.Logging;
+using NoteeBox.Desktop.Dashboard;
+using NoteeBox.Desktop.Data;
+using NoteeBox.Desktop.Notes;
+using NoteeBox.Desktop.Ring;
+
+namespace NoteeBox.Desktop;
+
+public partial class App : Application
+{
+    private readonly NotesRing _ring = new();
+    private readonly GlobalShortcut _shortcut = new();
+    private Texts _text = null!;
+    private Preferences _preferences = null!;
+    private NotesStore _store = null!;
+    private NoteWindows _noteWindows = null!;
+    private NotesDashboard _dashboard = null!;
+    private SettingsWindow? _settings;
+    private TrayIcon? _tray;
+    private NativeMenuItem? _notesItem;
+
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        Name = Product.DisplayName;
+        Resources["SystemAccentColor"] = Product.Accent;
+        ApplyBrand();
+        ActualThemeVariantChanged += (_, _) => ApplyBrand();
+        _text = new Texts(Program.Language);
+        _text.AddTo(Resources);
+    }
+
+    private void ApplyBrand()
+    {
+        var dark = ActualThemeVariant == ThemeVariant.Dark;
+        Resources["WindowMark"] = Product.CreateIcon(dark);
+        if (_tray is not null)
+            _tray.Icon = (WindowIcon)Resources["WindowMark"]!;
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        base.OnFrameworkInitializationCompleted();
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+            return;
+
+        var logger = LoggerFactory.Create(builder => builder.AddDebug());
+        _store = new NotesStore(Program.DataDirectory);
+        _noteWindows = new NoteWindows(_text, _store);
+        if (!Program.HasCustomDataDirectory)
+        {
+            try
+            {
+                UserProfile.InitializeDefault(Program.DataDirectory);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.CreateLogger<App>().LogWarning(ex, "Could not initialize the Documents profile");
+                desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
+                _noteWindows.ShowError(_text["notes.profile_error"]);
+                logger.Dispose();
+                return;
+            }
+        }
+        _preferences = new Preferences(Program.DataDirectory);
+        _shortcut.Binding = _preferences.LoadHotkey();
+        _dashboard = new NotesDashboard(_store, logger.CreateLogger<NotesDashboard>(), new BoardStore(Program.DataDirectory));
+        var reminders = new NoteReminders(_store, note => _noteWindows.ShowSpace(note.SpaceId, note.Id), logger.CreateLogger<NoteReminders>(), _text);
+
+        CreateTray(desktop);
+        _shortcut.Pressed += point => ShowRing(point);
+        _shortcut.Start();
+        reminders.Start();
+        Program.Instance.Start(quit => Dispatcher.UIThread.Post(() =>
+        {
+            if (quit)
+                desktop.Shutdown();
+            else
+                ShowSettings();
+        }));
+
+        desktop.Exit += (_, _) =>
+        {
+            reminders.Dispose();
+            _ring.Close();
+            _shortcut.Dispose();
+            _tray?.Dispose();
+            try { _dashboard.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(4)).GetAwaiter().GetResult(); }
+            catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException)
+            {
+                logger.CreateLogger<App>().LogWarning(ex, "Could not stop the local calendar");
+            }
+            logger.Dispose();
+        };
+
+        if (!Program.Background)
+            ShowSettings();
+    }
+
+    private void CreateTray(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _notesItem = new NativeMenuItem();
+        _notesItem.Click += (_, _) => Dispatcher.UIThread.Post(() => ShowRing(_shortcut.CursorPosition()), DispatcherPriority.Background);
+        var calendar = new NativeMenuItem(_text["notes.calendar"]);
+        calendar.Click += (_, _) => _ = OpenDashboardAsync();
+        var settings = new NativeMenuItem(_text["app.settings"]);
+        settings.Click += (_, _) => ShowSettings();
+        var quit = new NativeMenuItem(_text["app.quit"]);
+        quit.Click += (_, _) => desktop.Shutdown();
+        _tray = new TrayIcon
+        {
+            Icon = (WindowIcon)Resources["WindowMark"]!,
+            ToolTipText = Product.DisplayName,
+            Menu = new NativeMenu { Items = { _notesItem, calendar, settings, new NativeMenuItemSeparator(), quit } },
+            IsVisible = true,
+        };
+        _tray.Clicked += (_, _) => ShowSettings();
+        TrayIcon.SetIcons(this, [_tray]);
+        RefreshTray();
+    }
+
+    private void RefreshTray()
+    {
+        if (_notesItem is not null)
+            _notesItem.Header = _shortcut.Binding is { } binding ? _text.Format("notes.tray", binding.Label) : _text["notes.title"];
+    }
+
+    private void SetHotkey(HotkeyBinding? binding)
+    {
+        _preferences.SaveHotkey(binding);
+        _shortcut.Binding = binding;
+        RefreshTray();
+    }
+
+    private void ShowSettings()
+    {
+        if (_settings is null)
+        {
+            var window = CreateSettings();
+            _settings = window;
+            window.Closed += (_, _) => _settings = null;
+            window.Show();
+        }
+        if (_settings.WindowState == WindowState.Minimized)
+            _settings.WindowState = WindowState.Normal;
+        _settings.Activate();
+    }
+
+    private SettingsWindow CreateSettings() => new(_text, _shortcut, SetHotkey,
+        () => ShowRing(null), () => _ = OpenDashboardAsync());
+
+    private void ShowRing(PixelPoint? pointer, int page = 0)
+    {
+        try
+        {
+            var spaces = _store.GetSnapshot().Spaces;
+            const int perPage = 4;
+            var pages = Math.Max(1, (spaces.Count + perPage - 1) / perPage);
+            var cursor = pointer ?? ScreenCenter();
+            var options = spaces.Skip((page % pages) * perPage).Take(perPage)
+                .Select(space => new RingOption(space.Name, () => _noteWindows.ShowSpace(space.Id, near: cursor)))
+                .ToList();
+            options.Add(new RingOption(_text["notes.add_space"], () => _noteWindows.ShowAddSpace(cursor), "plus"));
+            options.Add(new RingOption(_text["notes.calendar"], () => _ = OpenDashboardAsync(), "calendar"));
+            if (pages > 1)
+                options.Add(new RingOption(_text["notes.more_spaces"], () => ShowRing(cursor, page + 1), "more"));
+            _ring.ShowAt(cursor, Product.DisplayName, options);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _noteWindows.ShowError(_text["notes.read_error"]);
+        }
+    }
+
+    private PixelPoint ScreenCenter()
+    {
+        var window = _settings ?? new Window();
+        var area = window.Screens.Primary?.WorkingArea;
+        if (_settings is null)
+            window.Close();
+        return area is { } bounds ? new PixelPoint(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2) : default;
+    }
+
+    private async Task OpenDashboardAsync()
+    {
+        try { await _dashboard.OpenAsync(_text.Language); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Debug.WriteLine(ex);
+            _noteWindows.ShowError(_text["notes.web_error"]);
+        }
+    }
+}

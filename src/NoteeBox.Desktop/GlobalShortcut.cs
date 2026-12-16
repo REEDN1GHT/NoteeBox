@@ -1,0 +1,97 @@
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.Threading;
+using SharpHook;
+using SharpHook.Data;
+
+namespace NoteeBox.Desktop;
+
+internal sealed class GlobalShortcut : IDisposable
+{
+    private readonly QueuedGlobalHook _hook = new();
+    private volatile HotkeyBinding? _binding;
+    private volatile bool _recording;
+    private volatile bool _disposed;
+    private volatile bool _failed;
+    private Thread? _thread;
+    private PixelPoint? _lastPointer;
+    private readonly object _pointerLock = new();
+
+    public event Action? Unavailable;
+    public bool Failed => _failed;
+    public event Action<PixelPoint?>? Pressed;
+
+    public HotkeyBinding? Binding { get => _binding; set => _binding = value; }
+    public bool Recording { get => _recording; set => _recording = value; }
+
+    public void Start()
+    {
+        var held = new HashSet<KeyCode>();
+        _hook.MouseMoved += (_, e) => { lock (_pointerLock) _lastPointer = new PixelPoint(e.Data.X, e.Data.Y); };
+        _hook.KeyPressed += (_, e) =>
+        {
+            var key = e.Data.KeyCode;
+            if (!held.Add(key) || _recording || _binding is not { } binding)
+                return;
+            var name = key.ToString();
+            if (!name.StartsWith("Vc", StringComparison.Ordinal) || !name.AsSpan(2).Equals(binding.Key, StringComparison.OrdinalIgnoreCase))
+                return;
+            var mask = e.RawEvent.Mask;
+            if (GetModifiers(mask) != binding.Modifiers)
+                return;
+            if (OperatingSystem.IsWindows() && binding.Modifiers.HasFlag(KeyModifiers.Control) &&
+                mask.HasFlag(EventMask.RightAlt) && !mask.HasFlag(EventMask.LeftAlt))
+                return; // Windows reports AltGr as Ctrl + right Alt.
+
+            var pointer = CursorPosition();
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_disposed && !_recording && _binding == binding)
+                    Pressed?.Invoke(pointer);
+            });
+        };
+        _hook.KeyReleased += (_, e) => held.Remove(e.Data.KeyCode);
+        _thread = new Thread(() =>
+        {
+            try { _hook.Run(); }
+            catch (Exception ex) when (ex is HookException or DllNotFoundException or TypeInitializationException)
+            {
+                if (_disposed)
+                    return;
+                _failed = true;
+                Dispatcher.UIThread.Post(() => Unavailable?.Invoke());
+            }
+        }) { IsBackground = true, Name = $"{Product.DisplayName} global shortcut" };
+        _thread.Start();
+    }
+
+    public PixelPoint? CursorPosition()
+    {
+        if (OperatingSystem.IsWindows() && GetCursorPos(out var point))
+            return new PixelPoint(point.X, point.Y);
+        lock (_pointerLock)
+            return _lastPointer;
+    }
+
+    private static KeyModifiers GetModifiers(EventMask mask) =>
+        (mask.HasCtrl() ? KeyModifiers.Control : KeyModifiers.None) |
+        (mask.HasAlt() ? KeyModifiers.Alt : KeyModifiers.None) |
+        (mask.HasShift() ? KeyModifiers.Shift : KeyModifiers.None) |
+        (mask.HasMeta() ? KeyModifiers.Meta : KeyModifiers.None);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        try { _hook.Dispose(); }
+        catch (HookException) { }
+        _thread?.Join(TimeSpan.FromSeconds(3));
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorPoint { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out CursorPoint point);
+}

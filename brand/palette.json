@@ -1,0 +1,16 @@
+{
+  "light": {
+    "primary": "#244EEB",
+    "accent": "#89A4FF",
+    "ink": "#111E45",
+    "surface": "#F1F4FF",
+    "buttonText": "#FFFFFF"
+  },
+  "dark": {
+    "primary": "#91A9FF",
+    "accent": "#5272F2",
+    "ink": "#F0F4FF",
+    "surface": "#101831",
+    "buttonText": "#101831"
+  }
+}
