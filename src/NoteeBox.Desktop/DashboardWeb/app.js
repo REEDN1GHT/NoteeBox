@@ -2,6 +2,19 @@
 
 const translations = {
   en: {
+    version: "Version",
+    updates: "Updates",
+    updateDetails: "Update status",
+    checkUpdates: "Check for updates",
+    openUpdater: "Open installer options in NoteeBox",
+    updateIdle: "Not checked yet.",
+    updateChecking: "Checking…",
+    updateCurrent: "You have the latest version.",
+    updateError: "Could not check or verify the update. Try again later.",
+    updateReadOnly: "This build can only check for new versions. In-app installation requires an installed copy of NoteeBox with signed updates configured.",
+    updateNative: "Installation requires confirmation in the desktop app.",
+    updateFound: "Version {0} is available.",
+    updateOpened: "The updates window is open in NoteeBox.",
     source: "NoteeBox source code on GitHub",
     skip: "Skip to content", workspace: "Workspace", views: "Views", agenda: "Agenda",
     calendar: "Calendar", notes: "Notes", spaces: "Spaces", allSpaces: "All spaces",
@@ -13,7 +26,7 @@ const translations = {
     boardNameRequired: "Enter a board name.", showInCalendar: "Show in calendar",
     boardConflict: "This board changed. Reopen it before editing its details.",
     confirmBoardDelete: name => `Delete “${name}” and all its sticky notes?`,
-    stickerCount: count => count === 1 ? "1 sticky note" : `${count} sticky notes`,
+    stickerCount: count => count === 1 ? "1 object" : `${count} objects`,
     newSpace: "New space", manageSpace: "Edit space", spaceName: "Space name", space: "Space",
     newNote: "New note", editNote: "Edit note", noteText: "Note", addOnDay: "Add note for this day",
     unreadNotes: "Unread", readNotes: "Read", allNotes: "All notes", reminders: "Reminders",
@@ -44,6 +57,19 @@ const translations = {
     dayCount: count => count === 1 ? "1 note" : `${count} notes`,
   },
   ru: {
+    version: "Версия",
+    updates: "Обновления",
+    updateDetails: "Статус обновлений",
+    checkUpdates: "Проверить обновления",
+    openUpdater: "Перейти к установке в NoteeBox",
+    updateIdle: "Проверка ещё не выполнялась.",
+    updateChecking: "Проверяем обновления…",
+    updateCurrent: "Установлена последняя версия.",
+    updateError: "Не удалось проверить обновление. Попробуйте позже.",
+    updateReadOnly: "В этой сборке доступна только проверка версий. Установка из приложения работает в установленной версии NoteeBox с настроенной подписью обновлений.",
+    updateNative: "Для установки потребуется подтверждение в приложении.",
+    updateFound: "Доступна версия {0}.",
+    updateOpened: "Окно обновлений открыто в NoteeBox.",
     source: "Исходный код NoteeBox на GitHub",
     skip: "Перейти к содержимому", workspace: "Рабочая область", views: "Разделы", agenda: "План",
     calendar: "Календарь", notes: "Заметки", spaces: "Спейсы", allSpaces: "Все спейсы",
@@ -55,7 +81,7 @@ const translations = {
     boardNameRequired: "Введите название доски.", showInCalendar: "Показать в календаре",
     boardConflict: "Доска изменилась. Откройте её заново перед изменением названия или даты.",
     confirmBoardDelete: name => `Удалить доску «${name}» со всеми стикерами?`,
-    stickerCount: count => `${count} ${({one: "стикер", few: "стикера", many: "стикеров", other: "стикера"})[pluralRules.select(count)]}`,
+    stickerCount: count => `${count} ${({one: "объект", few: "объекта", many: "объектов", other: "объекта"})[pluralRules.select(count)]}`,
     newSpace: "Новый спейс", manageSpace: "Изменить спейс", spaceName: "Название спейса", space: "Спейс",
     newNote: "Новая заметка", editNote: "Изменить заметку", noteText: "Текст заметки", addOnDay: "Добавить заметку на этот день",
     unreadNotes: "Непрочитанные", readNotes: "Прочитанные", allNotes: "Все заметки", reminders: "Напоминания",
@@ -106,6 +132,8 @@ const noteDateFormat = new Intl.DateTimeFormat(language, { day: "numeric", month
 const noteYearFormat = new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 const shapes = {
+  refresh: '<path d="M19 11a7 7 0 1 0-1.6 5.5M19 5v6h-6"/>',
+  download: '<path d="M12 4v11m-4-4 4 4 4-4M5 16v4h14v-4"/>',
   calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M7.5 3.5v4m9-4v4m-13 3h17M8 15h2m4 0h2"/>',
   board: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 8h4v4H8zM15 11h2.5m-2.5 3h2.5M8 15.5h4"/>',
   notes: '<path d="M7 3.5h8l4 4v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M14.5 3.5v5h5m-11 4h7m-7 4h7"/>',
@@ -140,6 +168,7 @@ document.documentElement.lang = language;
 document.querySelectorAll("[data-text]").forEach(element => { element.textContent = t[element.dataset.text]; });
 document.querySelectorAll("[data-label]").forEach(element => element.setAttribute("aria-label", t[element.dataset.label]));
 document.querySelectorAll("[data-label].icon-button").forEach(element => { element.title = t[element.dataset.label]; });
+document.querySelectorAll(".update-footer [data-label], .navigation [data-label]").forEach(element => { element.title = t[element.dataset.label]; });
 document.querySelector(".brand").title = t.source;
 document.querySelectorAll("[data-placeholder]").forEach(element => { element.placeholder = t[element.dataset.placeholder]; });
 document.querySelectorAll("[data-icon]").forEach(decorateIcon);
@@ -309,7 +338,8 @@ function boardPreview(board) {
   frame.className = "board-preview";
   frame.setAttribute("aria-hidden", "true");
   const cards = board.preview;
-  if (!cards.length) {
+  const ink = board.strokePreview ?? [];
+  if (!cards.length && !ink.length) {
     frame.append(icon("board"));
     return frame;
   }
@@ -318,30 +348,50 @@ function boardPreview(board) {
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
     return node;
   };
-  const left = Math.min(...cards.map(card => card.x)), top = Math.min(...cards.map(card => card.y));
-  const width = Math.max(...cards.map(card => card.x)) - left + 212;
-  const height = Math.max(...cards.map(card => card.y)) - top + 154;
+  const dots = ink.flatMap(s=>s.points);
+  const geometry = window.NoteeBoxGeometry;
+  const boxes = cards.map(geometry.bounds);
+  const x = [...dots.map(p=>p.x),...boxes.flatMap(box=>[box.x,box.right])];
+  const y = [...dots.map(p=>p.y),...boxes.flatMap(box=>[box.y,box.bottom])];
+  const left = Math.min(...x), top = Math.min(...y);
+  const width = Math.max(...x)-left, height = Math.max(...y)-top;
   const pad = Math.max(50, Math.max(width, height) * .09);
   const svg = draw("svg", { viewBox: `${left-pad} ${top-pad} ${width+pad*2} ${height+pad*2}` });
   const nodes = new Map(cards.map(card => [card.id, card]));
   for (const edge of board.connections) {
     const a = nodes.get(edge.from), b = nodes.get(edge.to);
-    if (a && b) svg.append(draw("line", { x1:a.x+106, y1:a.y+77, x2:b.x+106, y2:b.y+77 }));
+    if (!a || !b) continue;
+    const route = geometry.route(a,b,edge.elbow);
+    if (!route) continue;
+    if (route.d) svg.append(draw("path",{d:route.d, fill:"none", stroke:"var(--muted)", "stroke-width":3}));
+    else svg.append(draw("line",{x1:route.x1, y1:route.y1, x2:route.x2, y2:route.y2}));
   }
   for (const card of cards) {
-    const group = draw("g", { transform: `translate(${card.x} ${card.y})`, "data-color": card.color });
-    group.append(draw("rect", { width:212, height:154, rx:7 }));
+    const box = geometry.box(card);
+    const group = draw("g", { transform: "translate("+box.x+" "+box.y+") rotate("+box.rotation+" "+box.width/2+" "+box.height/2+")", "data-color": card.color });
+    const face = geometry.shapeFace(card.shape);
+    if (face) {
+      face.setAttribute("class","board-preview-face");
+      face.setAttribute("width",box.width); face.setAttribute("height",box.height);
+      for (const path of face.children) path.removeAttribute("vector-effect");
+      group.append(face);
+    } else if (card.shape !== "text") group.append(draw("rect", { width:box.width, height:box.height, rx:7 }));
+    const columns = Math.max(4, Math.min(42, Math.floor((box.width - 22) / 8)));
     const lines = card.text.trim().split(/\s+/).reduce((rows, word) => {
-      if (rows.length && rows.at(-1).length + word.length < 15) rows[rows.length-1] += " " + word;
-      else rows.push(word.slice(0, 15));
+      if (rows.length && rows.at(-1).length + word.length < columns) rows[rows.length-1] += " " + word;
+      else rows.push(word.slice(0, columns));
       return rows;
     }, []);
-    for (const [i, line] of lines.slice(0, 4).entries()) {
+    for (const [i, line] of lines.slice(0, Math.min(4, Math.max(1, Math.floor((box.height - 18) / 25)))).entries()) {
       const text = draw("text", { x:15, y:39 + i*26 });
       text.textContent = line;
       group.append(text);
     }
     svg.append(group);
+  }
+  for (const stroke of ink) {
+    const d = stroke.points.map((p,i)=>(i?"L":"M")+p.x+" "+p.y).join("")+(stroke.points.length===1?"l0.01 0":"");
+    svg.append(draw("path",{d,fill:"none",stroke:stroke.color,"stroke-width":stroke.width,"stroke-linecap":"round","stroke-linejoin":"round",opacity:stroke.marker ? .35 : 1}));
   }
   frame.append(svg);
   return frame;
@@ -638,6 +688,8 @@ function setView(view) {
     byId(`${name}-page`).hidden = view !== name;
   }
   byId("board-page").hidden = view !== "board";
+  byId("board-export-json").hidden = view !== "board";
+  byId("board-export-json").disabled = true;
   byId("board-date").hidden = true;
   byId("edit-board").hidden = view !== "board";
   byId("add-note").hidden = view === "board" || view === "boards";
@@ -1036,6 +1088,8 @@ byId("boards-view").addEventListener("click", () => setView("boards"));
 byId("board-search").addEventListener("input", renderLibrary);
 byId("boards-retry").addEventListener("click", refreshBoards);
 byId("add-board").addEventListener("click", () => boardDialog());
+window.NoteeBoxBackup?.bind({language, current:()=>currentBoard?.id, error:showBanner,
+  imported:board=>{openBoard(board,"boards"); void refreshBoards();}});
 byId("open-board").addEventListener("click", () => boardDialog(null, dateKey(selectedDate)));
 byId("edit-board").addEventListener("click", () => boardDialog(currentBoard));
 byId("board-form").addEventListener("submit", saveBoardDetails);
@@ -1051,6 +1105,7 @@ byId("board-page").addEventListener("board-state", event => {
   const details = event.detail;
   if (currentView !== "board" || details.id !== currentBoard?.id) return;
   byId("edit-board").disabled = !details.editable;
+  byId("board-export-json").disabled = !details.editable;
   if (details.editable) {
     currentBoard = details;
     updateBoardHeading();
@@ -1079,6 +1134,73 @@ byId("reload").addEventListener("click", refresh);
 document.querySelectorAll("[data-close]").forEach(control => {
   control.addEventListener("click", () => byId(control.dataset.close).close());
 });
+let updateSequence = 0;
+let updateBusy = false;
+function updateMessage(status) {
+  switch (status.state) {
+    case "available": return t.updateFound.replace("{0}", status.availableVersion);
+    case "checking": return t.updateChecking;
+    case "current": return t.updateCurrent;
+    case "error": return t.updateError;
+    default: return t.updateIdle;
+  }
+}
+function renderUpdateStatus(status) {
+  const message = updateMessage(status);
+  byId("updates-dialog-status").textContent = message;
+  byId("updates-status").textContent = status.state === "idle" ? "" : message;
+  byId("updates-mode").textContent = status.installationSupported ? t.updateNative : t.updateReadOnly;
+  byId("updates-native").hidden = !status.installationSupported || status.state !== "available";
+  byId("update-notice").hidden = status.state !== "available";
+  byId("update-notice-text").textContent = status.state === "available" ? message : "";
+}
+async function loadUpdateStatus(manual = false) {
+  if (updateBusy) return;
+  const sequence = ++updateSequence;
+  if (manual) {
+    updateBusy = true;
+    byId("updates-native").hidden = true;
+    byId("updates-check").disabled = byId("updates-dialog-check").disabled = true;
+    byId("updates-dialog-status").textContent = byId("updates-status").textContent = t.updateChecking;
+  }
+  try {
+    const status = await request(manual ? "updates/check" : "updates", manual ? "POST" : "GET");
+    if (sequence !== updateSequence) return;
+    renderUpdateStatus(status);
+    if (!manual && status.state === "checking") window.setTimeout(() => loadUpdateStatus(), 1200);
+  } catch {
+    if (sequence === updateSequence) {
+      byId("updates-dialog-status").textContent = byId("updates-status").textContent = t.updateError;
+      byId("updates-native").hidden = true;
+      byId("update-notice").hidden = true;
+    }
+  } finally {
+    if (manual) {
+      updateBusy = false;
+      byId("updates-check").disabled = byId("updates-dialog-check").disabled = false;
+    }
+  }
+}
+function openUpdateDetails() {
+  byId("updates-dialog").showModal();
+  void loadUpdateStatus();
+}
+byId("updates-check").addEventListener("click", () => {
+  if (currentView === "board" && matchMedia("(max-width: 690px)").matches) byId("updates-dialog").showModal();
+  void loadUpdateStatus(true);
+});
+byId("updates-dialog-check").addEventListener("click", () => loadUpdateStatus(true));
+byId("updates-details").addEventListener("click", openUpdateDetails);
+byId("update-notice-details").addEventListener("click", openUpdateDetails);
+byId("updates-native").addEventListener("click", async () => {
+  try {
+    await request("updates/open", "POST");
+    byId("updates-dialog-status").textContent = t.updateOpened;
+  } catch { byId("updates-dialog-status").textContent = t.updateError; }
+});
+window.addEventListener("focus", () => loadUpdateStatus());
+void loadUpdateStatus();
+
 window.addEventListener("popstate", restoreView);
 window.addEventListener("focus", refresh);
 window.setInterval(() => {

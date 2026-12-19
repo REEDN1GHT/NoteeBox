@@ -12,7 +12,50 @@
   <link rel="icon" type="image/svg+xml" href="mark-dark.svg" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="board.css">
+  <link rel="stylesheet" href="board-geometry.css">
+  <link rel="stylesheet" href="board-kanban.css">
+  <link rel="stylesheet" href="board-diagrams.css">
+  <link rel="stylesheet" href="board-task-views.css">
+  <link rel="stylesheet" href="board-layer-panel.css">
+  <link rel="stylesheet" href="board-workspaces.css">
+  <link rel="stylesheet" href="board-menu.css">
+  <script src="board-geometry.js" defer></script>
+  <script src="board-menu.js" defer></script>
+  <link rel="stylesheet" href="board-navigation.css">
+  <script src="board-navigation.js" defer></script>
+  <script src="board-kanban.js" defer></script>
+  <script src="board-diagrams.js" defer></script>
+  <script src="board-task-views.js" defer></script>
+  <script src="board-layer-panel.js" defer></script>
+  <script src="board-export.js" defer></script>
+  <link rel="stylesheet" href="board-code-tools.css">
+  <script src="board-code-tools.js" defer></script>
+  <link rel="stylesheet" href="board-image-tools.css">
+  <script src="board-image-tools.js" defer></script>
+  <link rel="stylesheet" href="board-templates.css">
+  <script src="board-templates.js" defer></script>
+  <link rel="stylesheet" href="board-docs.css">
+  <script src="board-docs.js" defer></script>
+  <link rel="stylesheet" href="board-tables.css">
+  <script src="board-tables.js" defer></script>
+  <link rel="stylesheet" href="board-charts.css">
+  <script src="board-charts.js" defer></script>
+  <link rel="stylesheet" href="board-local-tools.css">
+  <script src="board-local-tools.js" defer></script>
+  <link rel="stylesheet" href="board-symbols.css">
+  <script src="board-symbols.js" defer></script>
+  <link rel="stylesheet" href="board-text-style.css">
+  <script src="board-text-style.js" defer></script>
+  <link rel="stylesheet" href="board-connector-tools.css">
+  <script src="board-connector-tools.js" defer></script>
+  <link rel="stylesheet" href="board-shape-style.css">
+  <script src="board-shape-style.js" defer></script>
+  <script src="board-ink-recognition.js" defer></script>
+  <link rel="stylesheet" href="board-camera-tools.css">
+  <script src="board-camera-tools.js" defer></script>
+  <script src="board-workspaces.js" defer></script>
   <script src="board.js" defer></script>
+  <script src="board-backup.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -28,13 +71,13 @@
           {{productName}}
         </a>
         <nav class="navigation" aria-label="Views" data-label="views">
-          <button type="button" class="nav-button selected" id="calendar-view" aria-current="page">
+          <button type="button" class="nav-button selected" id="calendar-view" data-label="calendar" aria-current="page">
             <span data-icon="calendar"></span><span data-text="calendar"></span>
           </button>
-          <button type="button" class="nav-button" id="notes-view">
+          <button type="button" class="nav-button" id="notes-view" data-label="notes">
             <span data-icon="notes"></span><span data-text="notes"></span>
           </button>
-          <button type="button" class="nav-button" id="boards-view">
+          <button type="button" class="nav-button" id="boards-view" data-label="boards">
             <span data-icon="board"></span><span data-text="boards"></span>
           </button>
         </nav>
@@ -52,12 +95,23 @@
         </div>
         <div id="boards-list" class="spaces-list"></div>
       </section>
+      <footer class="update-footer">
+        <aside class="update-notice" id="update-notice" role="status" hidden>
+          <span id="update-notice-text"></span>
+          <button type="button" class="button small" id="update-notice-details" data-label="updates"><span data-icon="bell"></span><span data-text="updates"></span></button>
+        </aside>
+        <span class="update-version"><span class="update-product">{{productName}} · <span data-text="version"></span> </span>{{version}}</span>
+        <button type="button" class="button small" id="updates-details" data-label="updateDetails"><span data-icon="download"></span><span data-text="updateDetails"></span></button>
+        <button type="button" class="button small" id="updates-check" data-label="checkUpdates"><span data-icon="refresh"></span><span data-text="checkUpdates"></span></button>
+        <span id="updates-status" role="status"></span>
+      </footer>
     </aside>
     <main id="main" class="main">
       <div class="page-header">
         <div class="page-heading">
           <h1 id="page-title" data-text="calendar"></h1>
           <button type="button" id="edit-board" class="icon-button" data-icon="edit" data-label="editBoard" hidden></button>
+          <button type="button" class="icon-button" id="board-export-json" data-icon="download" hidden disabled></button>
           <button type="button" id="board-date" class="button small" data-label="showInCalendar" hidden></button>
         </div>
         <button type="button" id="board-back" class="button" hidden>
@@ -140,6 +194,8 @@
           <span class="assistive" data-text="searchBoards"></span>
           <input type="search" id="board-search" data-placeholder="searchBoards">
         </label>
+        <button type="button" class="button" id="board-import-json"></button>
+        <input type="file" id="board-import-file" accept=".json,application/json" hidden>
         <div id="board-library"></div>
         <p id="boards-empty" class="empty" role="status" hidden></p>
         <button type="button" class="button" id="boards-retry" data-text="retry" hidden></button>
@@ -148,6 +204,22 @@
       <p class="assistive" id="announcement" role="status"></p>
     </main>
   </div>
+
+  <dialog id="updates-dialog" aria-labelledby="updates-title">
+    <div class="updates-content">
+      <header class="dialog-heading">
+        <h2 id="updates-title" data-text="updates"></h2>
+        <button type="button" class="icon-button" data-close="updates-dialog" data-icon="close" data-label="close"></button>
+      </header>
+      <p>{{productName}} · <span data-text="version"></span> {{version}}</p>
+      <p id="updates-dialog-status" role="status"></p>
+      <p id="updates-mode"></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" id="updates-dialog-check" data-text="checkUpdates"></button>
+        <button type="button" class="button primary" id="updates-native" data-text="openUpdater" hidden></button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="board-dialog" aria-labelledby="board-title">
     <form id="board-form">

@@ -1,0 +1,11 @@
+.board-layer-panel { width:min(620px,95vw); max-height:80vh; overflow:auto; background:var(--surface,#fff); color:var(--text,#18243a); }
+.board-layer-panel::backdrop { background:#151b3180; }
+.board-layer-panel h2 { margin:0 0 .4rem; }
+.board-layer-rows { margin-block:.6rem; }
+.board-layer-row { padding:.65rem 0; border-top:1px solid var(--border,#ccd2df); }
+.board-layer-row strong { overflow-wrap:anywhere; }
+.board-layer-row div,.board-layer-panel > div:last-child { display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.4rem; }
+.board-layer-panel button { padding:.35rem .5rem; border:1px solid var(--border,#ccd2df); background:var(--surface,#fff); color:inherit; }
+.board-layer-panel button[aria-pressed=true] { border-color:var(--accent,#375aff); color:var(--accent,#375aff); }
+.board-layer-panel button:disabled { opacity:.5; }
+.board-layer-panel [role=status]:empty { display:none; }

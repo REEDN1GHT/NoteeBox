@@ -23,27 +23,33 @@ internal sealed class Preferences(string directory)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly string _path = Path.Combine(directory, "settings.json");
 
-    public HotkeyBinding? LoadHotkey()
+    public HotkeyBinding? LoadHotkey() => Read().Hotkey;
+    public bool LoadAutomaticChecks() => Read().AutomaticChecks;
+
+    private Settings Read()
     {
         try
         {
             using var stream = File.OpenRead(_path);
-            return JsonSerializer.Deserialize<Settings>(stream, Json)?.Hotkey;
+            return JsonSerializer.Deserialize<Settings>(stream, Json) ?? new();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            return HotkeyBinding.Default;
+            return new();
         }
     }
 
-    public void SaveHotkey(HotkeyBinding? hotkey)
+    public void SaveHotkey(HotkeyBinding? hotkey) => Save(Read() with { Hotkey = hotkey });
+    public void SaveAutomaticChecks(bool enabled) => Save(Read() with { AutomaticChecks = enabled });
+
+    private void Save(Settings settings)
     {
         Directory.CreateDirectory(directory);
         var temp = _path + ".tmp";
         try
         {
             using (var stream = File.Create(temp))
-                JsonSerializer.Serialize(stream, new Settings { Hotkey = hotkey }, Json);
+                JsonSerializer.Serialize(stream, settings, Json);
             File.Move(temp, _path, overwrite: true);
         }
         finally
@@ -52,8 +58,9 @@ internal sealed class Preferences(string directory)
         }
     }
 
-    private sealed class Settings
+    private sealed record Settings
     {
-        public HotkeyBinding? Hotkey { get; set; } = HotkeyBinding.Default;
+        public HotkeyBinding? Hotkey { get; init; } = HotkeyBinding.Default;
+        public bool AutomaticChecks { get; init; } = true;
     }
 }

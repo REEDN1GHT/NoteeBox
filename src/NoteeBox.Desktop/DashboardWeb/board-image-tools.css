@@ -1,0 +1,45 @@
+
+/* Local image library; palette mirrors other board overlays without requiring their markup. */
+.bi-dialog {
+  --bi-ink:var(--board-ink,var(--text,#1b2535));--bi-muted:var(--board-muted,var(--muted,#566478));--bi-surface:var(--board-surface,var(--surface,#fff));
+  --bi-well:var(--board-well,var(--surface-alt,#f7f8fb));--bi-line:var(--board-line,var(--border,#dce2eb));--bi-accent:var(--board-accent,var(--accent,#244eeb));
+  --bi-on-accent:var(--board-on-accent,var(--on-accent,#fff));--bi-tint:var(--board-tint,var(--surface-alt,#eaf0ff));
+  box-sizing:border-box;width:min(760px,calc(100vw - 20px));max-width:100%;max-height:min(86dvh,780px);margin:auto;
+  padding:0;border:1px solid var(--bi-line);border-radius:11px;color:var(--bi-ink);background:var(--bi-surface);box-shadow:0 12px 40px #0004
+}
+.bi-dialog::backdrop{background:#0d14255c}
+.bi-wrap{min-width:0;padding:14px;display:grid;gap:12px}
+.bi-head,.bi-controls,.bi-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bi-head{justify-content:space-between}
+.bi-head h3,.bi-dialog p,.bi-card h4{margin:0}
+.bi-head h3{font-size:17px;margin-bottom:3px}
+.bi-muted{color:var(--bi-muted);font-size:12px}
+.bi-fieldset{min-width:0;padding:0;border:0;margin:0;display:grid;gap:10px}
+.bi-file{display:none!important}
+.bi-button,.bi-input{max-width:100%;box-sizing:border-box;border:1px solid var(--bi-line);border-radius:6px;padding:4px 8px;min-height:34px;
+  font:inherit;font-size:13px;color:inherit;background:var(--bi-surface)}
+.bi-button{cursor:pointer;line-height:1.3}
+.bi-button:hover{background:var(--bi-tint)}
+.bi-button:disabled{opacity:.55;cursor:not-allowed}
+.bi-primary{font-weight:620;background:var(--bi-accent);color:var(--bi-on-accent);border-color:transparent}
+.bi-primary:hover{background:color-mix(in srgb,var(--bi-accent) 87%,var(--bi-ink))}
+.bi-dialog :is(button,input,textarea):focus-visible{outline:2px solid var(--bi-accent);outline-offset:1px}
+.bi-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:7px}
+.bi-card{min-width:0;border:1px solid var(--bi-line);border-radius:7px;overflow:hidden;padding:7px;display:grid;gap:7px;align-content:start}
+.bi-thumb{display:grid;place-items:center;aspect-ratio:16/10;background:var(--bi-well);overflow:hidden;border-radius:4px}
+.bi-thumb img{display:block;width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+.bi-name{font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.bi-alt{overflow-wrap:anywhere;font-size:12px;color:var(--bi-muted)}
+.bi-card .bi-button{min-height:29px;font-size:12px}
+.bi-remove,.bi-error{color:var(--board-warning,var(--danger,#a52b42))}
+.bi-status:empty,.bi-edit[hidden]{display:none}
+.bi-status{font-size:13px;overflow-wrap:anywhere}
+.bi-empty{grid-column:1/-1;color:var(--bi-muted);border:1px dashed var(--bi-line);border-radius:7px;padding:12px;font-size:13px}
+.bi-edit{border-top:1px solid var(--bi-line);padding-top:10px;display:grid;gap:7px}
+.bi-field{display:grid;gap:3px;color:var(--bi-muted);font-size:12px}
+.bi-input{width:100%;color:var(--bi-ink)}
+.bi-drag-over{outline:2px dashed var(--bi-accent);outline-offset:-4px}
+@media (max-width:690px){
+  .bi-wrap{padding:10px}
+  .bi-dialog :is(.bi-button,.bi-input){min-height:44px}
+}

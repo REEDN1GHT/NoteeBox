@@ -1,0 +1,62 @@
+
+/* Scoped text inspector. Board-note defaults return when a property is reset. */
+.bt-dialog {
+  --bt-ink:var(--board-ink,var(--text,#1b2535));--bt-muted:var(--board-muted,var(--muted,#566478));--bt-surface:var(--board-surface,var(--surface,#fff));
+  --bt-well:var(--board-well,var(--surface-alt,#f7f8fb));--bt-line:var(--board-line,var(--border,#dce2eb));--bt-accent:var(--board-accent,var(--accent,#244eeb));
+  --bt-on-accent:var(--board-on-accent,var(--on-accent,#fff));--bt-tint:var(--board-tint,var(--surface-alt,#eaf0ff));
+  box-sizing:border-box;width:min(490px,calc(100vw - 20px));max-width:100%;max-height:min(90dvh,720px);margin:auto;
+  padding:0;border:1px solid var(--bt-line);border-radius:11px;background:var(--bt-surface);color:var(--bt-ink);box-shadow:0 12px 40px #0004
+}
+.bt-dialog::backdrop{background:#121a2852}
+.bt-form{display:grid;gap:11px;padding:14px}
+.bt-form h3,.bt-form p{margin:0}
+.bt-form h3{font-size:17px}
+.bt-muted{color:var(--bt-muted);font-size:12px}
+.bt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:end}
+.bt-label,.bt-field-label{min-width:0;font-size:12px;color:var(--bt-muted)}
+.bt-label{display:grid;gap:3px}
+.bt-control,.bt-button,.bt-color-reset,.bt-color,.bt-preview{
+  box-sizing:border-box;min-width:0;font:inherit;font-size:13px;border:1px solid var(--bt-line);border-radius:6px;color:var(--bt-ink);background:var(--bt-surface)
+}
+.bt-control,.bt-button,.bt-color-reset{padding:4px 7px;min-height:34px}
+.bt-control{width:100%}
+.bt-color{width:32px;height:34px;padding:2px;cursor:pointer}
+.bt-color-row{display:grid;gap:4px;grid-template-columns:auto minmax(0,1fr) auto}
+.bt-field-label{grid-column:1/-1}
+.bt-color-reset,.bt-button{cursor:pointer}
+.bt-color-reset:hover,.bt-button:hover{background:var(--bt-tint)}
+.bt-color-reset:disabled,.bt-button:disabled{opacity:.52;cursor:not-allowed}
+.bt-dialog :is(button,input,select,textarea):focus-visible{outline:2px solid var(--bt-accent);outline-offset:1px}
+.bt-flags,.bt-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.bt-flag{min-width:32px}
+.bt-flag[aria-pressed=true]{color:var(--bt-accent);background:var(--bt-tint);border-color:var(--bt-accent)}
+.bt-bold{font-weight:700}.bt-italic{font-style:italic}.bt-underline{text-decoration:underline}.bt-strike{text-decoration:line-through}
+.bt-preview{min-height:70px;width:100%;resize:vertical;padding:8px;line-height:1.45;font-size:14px;background:var(--bt-well)}
+.bt-preview[data-shape=text]{font-size:19px}
+.bt-preview[data-shape=shape]{text-align:center}
+.bt-preview[data-color=yellow]:not([data-shape=text]){background:#fff3cc}
+.bt-preview[data-color=rose]:not([data-shape=text]){background:#fae4e9}
+.bt-preview[data-color=mint]:not([data-shape=text]){background:#e2f1e7}
+.bt-preview[data-color=lavender]:not([data-shape=text]){background:#eee8fa}
+.bt-preview[data-color=blue]:not([data-shape=text]){background:#e4eefb}
+.bt-actions{justify-content:flex-end}
+.bt-actions .bt-reset{margin-inline-end:auto}
+.bt-primary{background:var(--bt-accent);color:var(--bt-on-accent);border-color:transparent;font-weight:650}
+.bt-primary:hover{background:color-mix(in srgb,var(--bt-accent) 87%,var(--bt-ink))}
+.bt-status:empty{display:none}
+.bt-status{font-size:12px;color:var(--board-warning,var(--danger,#a52b42))}
+@media(prefers-color-scheme:dark){
+  .bt-preview[data-color=yellow]:not([data-shape=text]){background:#493b26}
+  .bt-preview[data-color=rose]:not([data-shape=text]){background:#4a2d37}
+  .bt-preview[data-color=mint]:not([data-shape=text]){background:#293d33}
+  .bt-preview[data-color=lavender]:not([data-shape=text]){background:#3a3150}
+  .bt-preview[data-color=blue]:not([data-shape=text]){background:#243a54}
+}
+@media(max-width:500px){
+  .bt-form{padding:9px}
+  .bt-dialog :is(.bt-button,.bt-control,.bt-color-reset){min-height:44px}
+  .bt-dialog .bt-color{height:44px}
+  .bt-color-row{grid-template-columns:auto minmax(0,1fr)}
+  .bt-color-row .bt-color-reset{grid-column:1/-1;min-height:36px}
+}
+@media(max-width:330px){.bt-flags{gap:2px}.bt-flag{min-width:25px;padding-inline:4px}}

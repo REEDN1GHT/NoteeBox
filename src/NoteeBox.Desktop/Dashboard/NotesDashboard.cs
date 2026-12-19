@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -12,11 +13,13 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NoteeBox.Desktop.Data;
+using NoteeBox.Desktop.Updates;
 
 namespace NoteeBox.Desktop.Dashboard;
 
 /// <summary>Serves the notes dashboard only on this computer and only for this app session.</summary>
-internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> log, BoardStore boardStore) : IAsyncDisposable
+internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> log, BoardStore boardStore,
+    Func<UpdateStatus> updateStatus, Func<Task<UpdateStatus>> checkUpdates, Action openUpdates) : IAsyncDisposable
 {
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private WebApplication? _server;
@@ -118,10 +121,16 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
                 return;
             }
 
+            if (HttpMethods.IsPost(request.Method) && remaining == "/api/boards/import")
+            {
+                const int max = 12 * 1024 * 1024;
+                if (request.ContentLength > max) { response.StatusCode = StatusCodes.Status413PayloadTooLarge; return; }
+                if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } upload) upload.MaxRequestBodySize = max;
+            }
             if (HttpMethods.IsPut(request.Method) && remaining.StartsWithSegments("/api/boards") &&
                 context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
             {
-                limit.MaxRequestBodySize = 3 * 1024 * 1024;
+                limit.MaxRequestBodySize = 12 * 1024 * 1024;
             }
 
             await next(context);
@@ -132,14 +141,80 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
         routes.MapGet("/mark-light.svg", () => Asset("mark-light.svg", "image/svg+xml"));
         routes.MapGet("/mark-dark.svg", () => Asset("mark-dark.svg", "image/svg+xml"));
         routes.MapGet("/style.css", () => Asset("style.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-backup.js", () => Asset("board-backup.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-kanban.js", () => Asset("board-kanban.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-kanban.css", () => Asset("board-kanban.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-diagrams.js", () => Asset("board-diagrams.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-diagrams.css", () => Asset("board-diagrams.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-task-views.js", () => Asset("board-task-views.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-task-views.css", () => Asset("board-task-views.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-layer-panel.js", () => Asset("board-layer-panel.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-layer-panel.css", () => Asset("board-layer-panel.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-export.js", () => Asset("board-export.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-workspaces.js", () => Asset("board-workspaces.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-camera-tools.js", () => Asset("board-camera-tools.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-camera-tools.css", () => Asset("board-camera-tools.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-ink-recognition.js", () => Asset("board-ink-recognition.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-shape-style.js", () => Asset("board-shape-style.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-shape-style.css", () => Asset("board-shape-style.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-local-tools.js", () => Asset("board-local-tools.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-local-tools.css", () => Asset("board-local-tools.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-symbols.js", () => Asset("board-symbols.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-symbols.css", () => Asset("board-symbols.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-text-style.js", () => Asset("board-text-style.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-text-style.css", () => Asset("board-text-style.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-connector-tools.js", () => Asset("board-connector-tools.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-connector-tools.css", () => Asset("board-connector-tools.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-code-tools.js", () => Asset("board-code-tools.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-code-tools.css", () => Asset("board-code-tools.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-image-tools.js", () => Asset("board-image-tools.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-image-tools.css", () => Asset("board-image-tools.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-templates.js", () => Asset("board-templates.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-templates.css", () => Asset("board-templates.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-docs.js", () => Asset("board-docs.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-docs.css", () => Asset("board-docs.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-tables.js", () => Asset("board-tables.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-tables.css", () => Asset("board-tables.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-charts.js", () => Asset("board-charts.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-charts.css", () => Asset("board-charts.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-workspaces.css", () => Asset("board-workspaces.css", "text/css; charset=utf-8"));
         routes.MapGet("/app.js", () => Asset("app.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board.css", () => Asset("board.css", "text/css; charset=utf-8"));
         routes.MapGet("/board.js", () => Asset("board.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-geometry.css", () => Asset("board-geometry.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-geometry.js", () => Asset("board-geometry.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-menu.css", () => Asset("board-menu.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-menu.js", () => Asset("board-menu.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-navigation.css", () => Asset("board-navigation.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-navigation.js", () => Asset("board-navigation.js", "text/javascript; charset=utf-8"));
         var api = routes.MapGroup("/api");
         MapNotesApi(api);
+        api.MapGet("/updates", () => Results.Json(updateStatus()));
+        // POST routes inherit the session prefix, loopback host, request-header and origin guards.
+        // Opening the native window never checks, downloads, or installs on its own.
+        api.MapPost("/updates/check", async () => Results.Json(await checkUpdates()));
+        api.MapPost("/updates/open", () => { openUpdates(); return Results.NoContent(); });
         api.MapGet("/boards", () => ReadOrChange(() => Results.Json(boardStore.List()), "boards"));
         api.MapPost("/boards", (BoardDetails input) => ReadOrChange(() => Results.Json(boardStore.Create(input)), "board"));
+        api.MapGet("/boards/{id}/backup", (string id) => ReadOrChange(() => Results.Json(boardStore.Export(id)), "board backup"));
+        api.MapPost("/boards/import", async (HttpRequest request) =>
+        {
+            if (!request.HasJsonContentType()) return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+            try
+            {
+                var backup = await JsonSerializer.DeserializeAsync(request.Body, BoardBackupJsonContext.Default.BoardBackup, request.HttpContext.RequestAborted);
+                if (backup is null) return Error("A board backup is required.", 400);
+                return ReadOrChange(() => Results.Json(boardStore.Import(backup)), "board import");
+            }
+            catch (JsonException) { return Error("Invalid board backup JSON.", 400); }
+        });
         api.MapGet("/boards/{id}", (string id) => ReadOrChange(() => Results.Json(boardStore.Get(id)), "board"));
+        api.MapGet("/boards/{id}/view", (string id) => ReadOrChange(() => Results.Json(boardStore.GetView(id)), "board view"));
+        api.MapPut("/boards/{id}/view", (string id, BoardView view) => ReadOrChange(() =>
+        {
+            boardStore.SaveView(id, view);
+            return Results.NoContent();
+        }, "board view"));
         api.MapPatch("/boards/{id}", (string id, BoardDetails input) =>
             ReadOrChange(() => Results.Json(boardStore.UpdateDetails(id, input)), "board"));
         api.MapPut("/boards/{id}", (string id, BoardEdit input) =>
@@ -179,7 +254,8 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
         if (stream is null)
             return Results.NotFound();
         using var reader = new StreamReader(stream);
-        var html = reader.ReadToEnd().Replace("{{productName}}", WebUtility.HtmlEncode(Product.DisplayName), StringComparison.Ordinal);
+        var html = reader.ReadToEnd().Replace("{{productName}}", WebUtility.HtmlEncode(Product.DisplayName), StringComparison.Ordinal)
+            .Replace("{{version}}", UpdateWindow.CurrentVersion.ToString(), StringComparison.Ordinal);
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
@@ -233,6 +309,7 @@ internal sealed record NoteStateInput([property: JsonRequired] DateTimeOffset Ex
 internal sealed record NotesApiError(string Error);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(UpdateStatus))]
 [JsonSerializable(typeof(NotesSnapshot))]
 [JsonSerializable(typeof(BoardDetails))]
 [JsonSerializable(typeof(BoardSummary))]
@@ -244,6 +321,13 @@ internal sealed record NotesApiError(string Error);
 [JsonSerializable(typeof(NoteStateInput))]
 [JsonSerializable(typeof(SpaceRemovalInput))]
 [JsonSerializable(typeof(NotesApiError))]
+[JsonSerializable(typeof(BoardBackup))]
 [JsonSerializable(typeof(BoardSnapshot))]
 [JsonSerializable(typeof(BoardEdit))]
+[JsonSerializable(typeof(BoardView))]
 internal sealed partial class NotesDashboardJsonContext : JsonSerializerContext;
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, MaxDepth = 32,
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
+[JsonSerializable(typeof(BoardBackup))]
+internal sealed partial class BoardBackupJsonContext : JsonSerializerContext;

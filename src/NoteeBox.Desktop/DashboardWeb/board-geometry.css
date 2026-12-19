@@ -1,0 +1,60 @@
+/* Handles stay usable at different camera zooms and do not alter the card layout. */
+.board-transform-grip {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  width: 25px;
+  height: 25px;
+  padding: 3px;
+  place-items: center;
+  border: 1px solid var(--board-accent);
+  border-radius: 6px;
+  background: var(--board-surface);
+  color: var(--board-accent);
+  box-shadow: var(--board-shadow);
+  transform: scale(var(--board-handle-inverse, 1));
+  touch-action: none;
+  user-select: none;
+}
+.board-sticky.can-transform:not(.is-locked) > .board-transform-grip { display: grid; }
+.board-transform-grip:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
+.board-transform-grip:hover { background: var(--board-tint); }
+.board-transform-grip > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.board-transform-resize { right: 0; bottom: 0; transform-origin: 100% 100%; cursor: nwse-resize; }
+.board-transform-rotate { right: 0; top: 0; transform-origin: 100% 0; cursor: grab; }
+.board-transform-rotate:active { cursor: grabbing; }
+.board-sticky .board-note-text { min-height: 0; min-width: 0; }
+.board-sticky[data-shape="decision"], .board-sticky[data-shape="diamond"] {
+  padding: min(18px, calc(var(--card-h, 154px) * .10)) min(48px, calc(var(--card-w, 212px) * .20)) min(45px, calc(var(--card-h, 154px) * .20));
+  grid-template-rows: min(32px, calc(var(--card-h, 154px) * .24)) minmax(0,1fr);
+}
+@media (pointer: coarse) {
+  .board-transform-grip { width: 36px; height: 36px; }
+}
+
+
+.board-shape-picker { padding: 14px; width: min(520px, calc(100vw - 28px)); max-height: min(72dvh, 680px); overflow: auto; border: 1px solid var(--board-line); border-radius: 12px; color: var(--board-ink); background: var(--board-surface); }
+.board-shape-picker header,.board-shape-filters,.board-shape-option { display: flex; align-items: center; gap: 6px; }
+.board-shape-picker header { justify-content: space-between; margin-block-end: 8px; }
+.board-shape-picker h2 { font-size: 19px; }
+.board-shape-filters { flex-wrap: wrap; margin-block-end: 8px; }
+.board-shape-filters input { flex: 1 1 140px; min-width: 90px; }
+.board-shape-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px,100%),1fr)); gap: 4px 12px; }
+.board-shape-option .board-button { display: flex; align-items: center; gap: 7px; flex: 1; text-align: start; }
+.board-shape-thumb { flex: none; width: 21px; height: 19px; stroke: var(--board-ink); stroke-width: 1.2; fill: var(--board-tint); }
+.board-shape-option [aria-pressed="true"] { color: var(--board-accent); }
+.board-geometry-readout { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--board-muted); }
+.board-shape-type { max-width: 13.5em; text-overflow: ellipsis; }
+@media (max-width: 900px), (max-height: 580px) {
+  .board-shape-type { max-width: 10em; }
+  .board-geometry-readout { max-width: 17ch; line-height: 1.15; }
+}
+
+/* Side space keeps a shape's own label within its usable body. */
+.board-sticky:is([data-shape="up-arrow"],[data-shape="down-arrow"]) {
+  padding-inline:min(42px,calc(var(--card-w,212px) * .28));
+}
+.board-sticky:is([data-shape="cone"],[data-shape="equilateral-triangle"],[data-shape="isosceles-triangle"]) {
+  padding-block-start:min(25px,calc(var(--card-h,154px) * .16));
+  padding-inline:min(35px,calc(var(--card-w,212px) * .17));
+}

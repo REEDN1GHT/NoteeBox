@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>NoteeBox.Desktop</RootNamespace>
     <AssemblyName>NoteeBox</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>REEDN1GHT</Authors>
     <RepositoryUrl>https://github.com/REEDN1GHT/NoteeBox</RepositoryUrl>
@@ -23,6 +23,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Updates/release-public.pem"
+                      Condition="Exists('Updates/release-public.pem')"
+                      LogicalName="NoteeBox.ReleasePublicKey" />
     <AvaloniaResource Include="Assets/**/*" />
     <EmbeddedResource Include="DashboardWeb/*.html;DashboardWeb/*.css;DashboardWeb/*.js;DashboardWeb/*.svg"
                       LogicalName="NoteeBox.Desktop.DashboardWeb.%(Filename)%(Extension)" />

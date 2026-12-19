@@ -1,0 +1,49 @@
+
+.nb-camera-dialog { width:min(580px,calc(100vw - 24px));max-width:none;max-height:88dvh;overflow:auto;padding:16px;
+  color:var(--board-ink,#18263c);background:var(--board-surface,#fff);border:1px solid var(--board-line,#d9e3ed);
+  border-radius:14px;box-shadow:var(--board-shadow,0 20px 70px #11243b50); }
+.nb-camera-dialog::backdrop {background:#0b152a6b}
+.nb-camera-dialog [hidden] {display:none!important}
+.nb-camera-dialog .nb-camera-header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nb-camera-dialog h2 {margin:0;font-size:clamp(20px,4vw,25px);letter-spacing:-.02em}
+.nb-camera-dialog .nb-camera-tabs {display:flex;gap:6px;border-bottom:1px solid var(--board-line,#d9e3ed);padding:10px 0;}
+.nb-camera-dialog [aria-selected=true] {color:var(--board-accent,#2865d6);background:var(--board-tint,#e6effc);font-weight:650}
+.nb-camera-dialog .nb-camera-grid {display:grid;gap:10px;padding:12px 0 0}
+.nb-camera-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 11px;}
+.nb-camera-field {display:grid;gap:4px;min-width:0;font-size:13px;font-weight:625}
+.nb-camera-field input,.nb-camera-field select {min-width:0;width:100%}
+.nb-camera-field select {appearance:auto}
+.nb-camera-control,.nb-camera-button {box-sizing:border-box;min-height:34px;padding:5px 8px;border:1px solid var(--board-line,#d9e3ed);
+  border-radius:8px;background:var(--board-surface,#fff);color:inherit;font:inherit}
+.nb-camera-control[type=color] {padding:3px;cursor:pointer}
+.nb-camera-control[type=range] {min-height:0;padding:0;accent-color:var(--board-accent,#2865d6)}
+.nb-camera-opacity {display:grid;grid-template-columns:minmax(0,1fr) 4ch;align-items:center;gap:8px}
+.nb-camera-opacity output {font-size:12px;color:var(--board-muted,#536279);font-weight:600}
+.nb-camera-override {align-self:end;display:flex;align-items:center;flex-direction:row-reverse;justify-content:flex-end;gap:6px;min-height:34px}
+.nb-camera-override input {width:auto;accent-color:var(--board-accent,#2865d6)}
+.nb-camera-button {font-size:13px;font-weight:600;cursor:pointer}
+.nb-camera-button:hover:enabled {background:var(--board-well,#edf4fa)}
+.nb-camera-button.nb-camera-primary {background:#275bc9;border-color:#275bc9;color:#fff}
+.nb-camera-button.nb-camera-primary:hover:enabled {background:#1b489f}
+.nb-camera-button:disabled,.nb-camera-control:disabled {opacity:.55;cursor:default}
+.nb-camera-dialog :is(button,input,select):focus-visible {outline:2px solid var(--board-accent,#2865d6);outline-offset:2px;}
+.nb-camera-preview {height:96px;border:1px solid var(--board-line,#d9e3ed);border-radius:8px;background-color:var(--nb-preview-bg,var(--board-well,#f6f8fc));
+  background-size:var(--nb-preview-step,12px) var(--nb-preview-step,12px);}
+.nb-camera-preview[data-mode=dots] {background-image:radial-gradient(circle,var(--nb-preview-ink,#dae1ea) .9px,transparent 1px)}
+.nb-camera-preview[data-mode=lines] {background-image:linear-gradient(to right,var(--nb-preview-ink,#dae1ea) 1px,transparent 1px),
+  linear-gradient(to bottom,var(--nb-preview-ink,#dae1ea) 1px,transparent 1px)}
+.nb-camera-actions,.nb-camera-row-actions {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.nb-camera-dialog .nb-camera-new {display:flex;align-items:end;gap:7px;padding:12px 0 4px;flex-wrap:wrap}
+.nb-camera-new .nb-camera-field {flex:1;min-width:min(100%,150px)}
+.nb-camera-list {display:grid;gap:4px;list-style:none;padding:0;margin:6px 0 0}
+.nb-camera-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  border-top:1px solid var(--board-line,#d9e3ed);padding:6px 0}
+.nb-camera-bookmark-label {display:grid;min-width:0;overflow-wrap:anywhere}
+.nb-camera-muted,.nb-camera-status {color:var(--board-muted,#536279);font-size:12px;margin:5px 0 0;overflow-wrap:anywhere}
+.nb-camera-status:empty {display:none}
+.nb-camera-dialog .nb-camera-rename {display:flex;padding:0;gap:5px;flex-wrap:wrap}
+.nb-camera-rename input {max-width:100%}
+@media (max-width:540px) {
+  .nb-camera-dialog {padding:11px}
+  .nb-camera-button,.nb-camera-control:not([type=range]) {min-height:40px}
+}

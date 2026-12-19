@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/NoteeBox.Desktop/Data/BoardStore.cs" Link="BoardStore.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Data/BoardWorkspaceData.cs" Link="BoardWorkspaceData.cs" />
     <Compile Include="../../src/NoteeBox.Desktop/Data/NotesStore.cs" Link="NotesStore.cs" />
   </ItemGroup>
 </Project>

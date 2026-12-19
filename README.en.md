@@ -10,9 +10,16 @@ Desktop notes and reminders with a radial menu at the pointer. Press **Ctrl+Alt+
 
 Open **Boards** in the web sidebar and choose **New board**. Give the board a name and optionally select a calendar date. Use the pencil beside the title to rename the board, change or remove its date, or delete it. You can also create a board from the calendar. Multiple boards can share a date.
 
-Double-click empty space to add a sticky note, drag its top bar to move it, and choose **Connect** followed by another sticky note to draw a line. Repeat to remove the line. Drag the background to pan and use Ctrl + mouse wheel to zoom. The app saves boards automatically.
+Double-click empty space to add a sticky note. The app saves boards automatically. In 1.0.2, select a sticky note or shape and hover over a blue dot to preview a connected card. Click the dot to create it or drag the dot to an existing object to connect it. Press **Ctrl+Z** to undo.
 
-![Connected cards on a board](docs/images/board.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.png">
+  <img src="docs/images/board.png" width="100%" alt="A board with two frames and a preview of a new connected card below a sticky note.">
+</picture>
+
+- Drag anywhere on a card to move it. Double-click or press **Enter** to edit text. Press **Esc** to return to the canvas.
+- Hold **Alt** while dragging to copy the selection. **Alt + arrow** places a copy beside it.
+- Right-drag to pan and use the mouse wheel to zoom. **Alt+1** fits the board, **Alt+2** zooms to the selection, and **F1** shows the shortcuts.
 
 Record, clear or restore the global shortcut in **Settings**. Keep the application running in the tray for reminders. Pending reminders appear when it starts again.
 

@@ -1,0 +1,46 @@
+// Run: node tests/board-geometry.mjs
+import assert from "node:assert/strict";
+import "../src/NoteeBox.Desktop/DashboardWeb/board-geometry.js";
+const g=globalThis.NoteeBoxGeometry;
+const close=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol, a+" != "+b);
+const xy=(p,x,y,t)=>{close(p.x,x,t);close(p.y,y,t);};
+assert.equal(g.shapeKinds.length,42);
+assert.equal(new Set(g.shapeKinds).size,42);
+for(const kind of g.shapeKinds) for(const lang of ["en","ru"]) assert.ok(g.shapeName(kind,lang));
+for(const kind of ["cone","equilateral-triangle","isosceles-triangle","up-arrow","down-arrow","left-arrow","circular-arrow","curved-arrow","folder","ring","brackets","callout"])assert.ok(g.shapeKinds.includes(kind),kind);
+assert.notEqual(g.shapeName("equilateral-triangle","ru"),g.shapeName("isosceles-triangle","ru"));
+const eq=g.box({shape:"equilateral-triangle"});
+assert.ok(Math.abs(eq.width/eq.height-2/Math.sqrt(3))<.004);
+assert.equal(g.anchor({x:0,y:0,width:100,height:100,shape:"ring"},1,0).x,100);
+assert.equal(g.anchor({x:0,y:0,width:100,height:100,shape:"brackets"},1,0).x,96);
+const base={x:100,y:80};
+assert.deepEqual(g.box(base),{x:100,y:80,width:212,height:154,rotation:0,cx:206,cy:157});
+assert.deepEqual(g.bounds(base),{x:100,y:80,right:312,bottom:234});
+const card={...base,width:200,height:100,rotation:90};
+const b=g.bounds(card);
+close(b.x,150);close(b.y,30);close(b.right,250);close(b.bottom,230);
+xy(g.anchor(card,1,0),250,130);
+xy(g.anchor(card,0,1),200,230);
+const diamond={...base,x:0,y:0,width:100,height:100,shape:"diamond"};
+xy(g.anchor(diamond,1,1),75,75);
+const ell={...diamond,shape:"ellipse"};
+xy(g.anchor(ell,1,1),50+50/Math.sqrt(2),50+50/Math.sqrt(2));
+const rotated={...card,rotation:45};
+const abb=g.bounds(rotated);
+assert.equal(g.intersects(rotated,{x:abb.x,y:abb.y,right:abb.x+1,bottom:abb.y+1}),false);
+assert.equal(g.intersects(rotated,{x:198,y:128,right:202,bottom:132}),true);
+for(const rotation of [0,30,90,-110,179]){
+ const start=g.box({...card,rotation});const size=g.resize(start,43,29,false);
+ xy(g.corners(size)[0],g.corners(start)[0].x,g.corners(start)[0].y,.0008);
+ const same=g.resize(start,0,0,false);xy(same,start.x,start.y,.0008);
+ assert.equal(same.width,start.width);assert.equal(same.height,start.height);
+ const proportional=g.resize(start,100,150,true);
+ close(proportional.width/proportional.height,start.width/start.height,.03);
+}
+assert.equal(g.resize(g.box(base),-10000,-10000,false).width,64);
+assert.equal(g.resize(g.box(base),-10000,-10000,false).height,44);
+assert.equal(g.resize(g.box(base),10000,10000,false).width,4000);
+const route=g.route(card,{x:400,y:100,width:100,height:80},true);
+assert.ok(route.d.includes(" H")&&route.d.includes(" V"));xy({x:route.x1,y:route.y1},250,130);
+assert.equal(g.route(card,card),null);
+console.log("OK geometry: 42 named shapes; rotated bounds + marquee; straight/elbow connection anchors; proportional, clamped and fixed-corner resize");

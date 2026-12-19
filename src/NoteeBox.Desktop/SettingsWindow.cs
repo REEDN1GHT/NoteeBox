@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using NoteeBox.Desktop.Updates;
 
 namespace NoteeBox.Desktop;
 
@@ -21,10 +22,12 @@ internal sealed class SettingsWindow : Window
     private readonly TextBlock _binding;
     private readonly TextBlock _status;
     private readonly TextBlock _hookStatus;
+    private readonly TextBlock _updateNotice = new() { TextWrapping = TextWrapping.Wrap };
     private bool _recording;
     private Key? _recorded;
 
-    public SettingsWindow(Texts text, GlobalShortcut shortcut, Action<HotkeyBinding?> save, Action openMenu, Action openCalendar)
+    public SettingsWindow(Texts text, GlobalShortcut shortcut, Action<HotkeyBinding?> save, Action openMenu, Action openCalendar,
+        UpdateCenter updates, Action<bool> saveAutomatic, Action showUpdates)
     {
         _text = text;
         _shortcut = shortcut;
@@ -71,8 +74,56 @@ internal sealed class SettingsWindow : Window
             actions.Children.Add(MakeButton(text["app.support"], () => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose()));
         foreach (var button in actions.Children.OfType<Button>())
             button.Margin = new Thickness(0, 0, 8, 6);
-        var top = new StackPanel { Spacing = 18, Children = { heading, actions } };
-        Content = new StackPanel { Spacing = 16, Margin = new Thickness(24), Children = { top, separator, shortcutSection } };
+        // The notice is first in the main window, not below the shortcut settings.
+        var notice = MakeButton("", showUpdates);
+        notice.Classes.Add("primary");
+        notice.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var top = new StackPanel { Spacing = 18, Children = { notice, heading, actions } };
+        var auto = new CheckBox { Content = text["update.automatic"], IsChecked = updates.Status.AutomaticChecks };
+        auto.Click += (_, _) =>
+        {
+            try { saveAutomatic(auto.IsChecked == true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                auto.IsChecked = updates.Status.AutomaticChecks;
+                SetStatus(text["app.save_failed"], true);
+            }
+        };
+        var check = MakeButton(text["update.check_full"], () => _ = updates.CheckAsync(manual: true));
+        var details = MakeButton(text["update.details"], showUpdates);
+        check.Margin = new Thickness(0, 0, 8, 4);
+        var updateHeading = new TextBlock { Text = text["update.title"] };
+        updateHeading.Classes.Add("label");
+        var updateSection = new StackPanel { Spacing = 6, Children = { updateHeading,
+            new TextBlock { Text = text.Format("update.current", updates.Status.CurrentVersion) }, auto,
+            _updateNotice, new WrapPanel { Children = { check, details } } } };
+        if (!updates.Status.InstallationSupported)
+            updateSection.Children.Add(new TextBlock { Text = text["update.read_only"], TextWrapping = TextWrapping.Wrap });
+        var separator2 = new Border();
+        separator2.Classes.Add("rule");
+        Content = new ScrollViewer { Content = new StackPanel { Spacing = 16, Margin = new Thickness(24),
+            Children = { top, separator, shortcutSection, separator2, updateSection } } };
+        void RenderUpdate()
+        {
+            var state = updates.Status;
+            notice.IsVisible = state.State == "available";
+            if (notice.IsVisible)
+                notice.Content = text.Format("update.notice", state.AvailableVersion!) + "  ›";
+            check.IsEnabled = state.State != "checking";
+            _updateNotice.Text = state.State switch
+            {
+                "available" => text.Format("update.notice", state.AvailableVersion!),
+                "current" => text["update.latest"], "checking" => text["update.checking"],
+                "error" => text["update.check_failed"], _ => ""
+            };
+            _updateNotice.IsVisible = _updateNotice.Text.Length > 0;
+            _updateNotice.FontWeight = state.State == "available" ? FontWeight.Bold : FontWeight.Normal;
+            _updateNotice.Classes.Set("danger", state.State == "error");
+        }
+        void Changed() => Avalonia.Threading.Dispatcher.UIThread.Post(RenderUpdate);
+        updates.Changed += Changed;
+        Closed += (_, _) => updates.Changed -= Changed;
+        RenderUpdate();
 
         AddHandler(KeyDownEvent, OnCapture, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnRelease, RoutingStrategies.Tunnel);

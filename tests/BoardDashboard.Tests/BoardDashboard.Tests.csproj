@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/NoteeBox.Desktop/Data/BoardStore.cs" Link="BoardStore.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Data/BoardWorkspaceData.cs" Link="BoardWorkspaceData.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Data/NotesStore.cs" Link="NotesStore.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Dashboard/NotesDashboard.cs" Link="NotesDashboard.cs" />
+    <EmbeddedResource Include="../../src/NoteeBox.Desktop/DashboardWeb/*.html;../../src/NoteeBox.Desktop/DashboardWeb/*.css;../../src/NoteeBox.Desktop/DashboardWeb/*.js;../../src/NoteeBox.Desktop/DashboardWeb/*.svg"
+                      LogicalName="NoteeBox.Desktop.DashboardWeb.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

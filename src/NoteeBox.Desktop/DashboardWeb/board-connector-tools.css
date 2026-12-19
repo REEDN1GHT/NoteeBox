@@ -1,0 +1,6 @@
+.board-connector-tools{width:min(580px,94vw);max-height:85vh;overflow:auto;background:var(--surface,#fff);color:var(--text,#18243a)}
+.board-connector-tools::backdrop{background:#151b3180}
+.board-connector-tools label{display:flex;justify-content:space-between;align-items:center;gap:.45rem;margin:.25rem 0}
+.board-connector-tools input,.board-connector-tools select,.board-connector-tools textarea{min-width:0;max-width:60%}
+.board-connector-tools button{margin:2px;padding:.3rem}
+.board-connector-tools [role=status]:empty{display:none}

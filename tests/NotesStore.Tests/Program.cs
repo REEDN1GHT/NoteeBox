@@ -3,6 +3,7 @@ using NoteeBox.Desktop.Data;
 var profile = Directory.CreateTempSubdirectory("NoteeBox-test-");
 try
 {
+    BoardRoundTrip.Run(profile.FullName);
     var store = new NotesStore(profile.FullName);
     Check(store.GetSnapshot() is { Spaces.Count: 0, Notes.Count: 0 }, "Empty new profile");
     var home = store.AddSpace("Home");
