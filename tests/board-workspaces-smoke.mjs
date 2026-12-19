@@ -3,6 +3,23 @@ export async function verifyWorkspaces({evaluate,command,until,saved,ready,helpe
   await command("Emulation.setDeviceMetricsOverride",{width:1200,height:850,deviceScaleFactor:1,mobile:false});
   const menuHelpers="window.findMenu=label=>[...document.querySelectorAll('.board-folder-panel:not([hidden]) button')].find(b=>b.textContent.trim().replace(/›$/,'')===label);window.folder=name=>{if(q('.board-creation').inert)q('.board-dock-toggle').click();const b=q('[data-tool-folder='+name+']');if(b.getAttribute('aria-expanded')!=='true')b.click();};window.tab=n=>{folder(n==='canvas'?'board':'content');if(n!=='canvas')findMenu(n==='table'||n==='tables'?'Таблицы':'Планирование').click();q('[data-local-board-view='+n+']').click();};window.tool=n=>{folder(({layers:'board',diagrams:'shapes',docs:'text',slides:'text',code:'text',bulk:'sticky',templates:'sticky'})[n]||'content');if(n==='charts')findMenu('Таблицы').click();q('[data-local-board-action='+n+']').click();};";
   await evaluate(menuHelpers);
+  // Hover can traverse both levels, including the gap, without activating a command or moving focus.
+  const hover = async selector=>{
+    const point=await evaluate(`(()=>{const r=q('${selector}').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+    await command("Input.dispatchMouseEvent",{type:"mouseMoved",...point});
+  };
+  await evaluate("if(q('.board-creation').inert)q('.board-dock-toggle').click();q('[data-card=a] textarea').focus({preventScroll:true})");
+  await hover("[data-tool-folder=content]");
+  await until(()=>evaluate("q('[data-tool-folder=content]').getAttribute('aria-expanded')==='true'"),"hover opens the planning tools");
+  await hover("#board-tool-folder [aria-haspopup]");
+  await until(()=>evaluate("!q('.board-folder-sub').hidden && !!q('.board-folder-sub [data-local-board-view=tables]')"),"hover opens nested tables");
+  await hover("#board-tool-folder [aria-haspopup]:nth-child(2)");
+  await until(()=>evaluate("!!q('.board-folder-sub [data-local-board-view=kanban]')"),"hover switches to planning");
+  await hover(".board-folder-sub [data-local-board-view=kanban]");
+  assert.equal(await evaluate("document.activeElement===q('[data-card=a] textarea') && !q('.board-viewport').hidden"),true);
+  await hover(".board-viewport");
+  await until(()=>evaluate("q('.board-folder-popup').hidden"),"hover menu closes on exit");
+  assert.equal(await evaluate("document.activeElement===q('[data-card=a] textarea')"),true);
   await evaluate(`
     window.named=(s,t)=>[...document.querySelectorAll(s)].find(b=>b.textContent.trim()===t);
     window.kSet=(label,value)=>{const f=[...document.querySelectorAll('.kb-dialog[open] .kb-field')].find(x=>x.firstElementChild.textContent===label);f.children[1].value=value;};`);

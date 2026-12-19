@@ -10,7 +10,9 @@ Desktop notes and reminders with a radial menu at the pointer. Press **Ctrl+Alt+
 
 Open **Boards** in the web sidebar and choose **New board**. Give the board a name and optionally select a calendar date. Use the pencil beside the title to rename the board, change or remove its date, or delete it. You can also create a board from the calendar. Multiple boards can share a date.
 
-Double-click empty space to add a sticky note. The app saves boards automatically. In 1.0.2, select a sticky note or shape and hover over a blue dot to preview a connected card. Click the dot to create it or drag the dot to an existing object to connect it. Press **Ctrl+Z** to undo.
+Hover over a tool on the left to open its menu. Items with arrows reveal submenus. For example, hover over **+**, then **Planning**, and choose **Kanban**. On a touchscreen, tap to open each menu.
+
+Double-click empty space to add a sticky note. The app saves boards automatically. Select a sticky note or shape and hover over a blue dot to preview a connected card. Click the dot to create it or drag the dot to an existing object to connect it. Press **Ctrl+Z** to undo.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.png">

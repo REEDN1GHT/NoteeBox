@@ -581,7 +581,7 @@ input.board-color { width: min(185px, 100%); }
   .board-context:not([hidden]), #board-page dialog[open] {
     animation: board-rise 175ms cubic-bezier(.16,1,.3,1);
   }
-  .board-folder-panel, .board-dock:not(.is-collapsed) .board-creation {
+  .board-dock:not(.is-collapsed) .board-creation {
     animation: board-reveal 165ms cubic-bezier(.16,1,.3,1);
   }
   .board-folder-panel .board-button { transition: background-color 100ms, color 100ms; }

@@ -149,7 +149,46 @@
       popup.hidden=true; popup.append(primary,secondary); dock.append(popup);
       const menuLabel=tr("Board tools","Инструменты доски");
       primary.id="board-tool-folder"; primary.setAttribute("role","menu"); secondary.setAttribute("role","menu");
-      let trigger, branch;
+      const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+      const hoverActions=new WeakMap();
+      let trigger, branch, hoverOnly=false, pending, dismiss, exit;
+      function cancelDismiss(){
+        clearTimeout(dismiss);
+        if(exit){exit.onfinish=null;exit.cancel();exit=null;}
+      }
+      function reveal(panel){
+        for(const animation of panel.getAnimations()) animation.cancel();
+        if(reducedMotion.matches)return;
+        panel.animate([{opacity:.25,transform:"translateX(-7px) scale(.985)"},{opacity:1,transform:"none"}],
+          {duration:165,easing:"cubic-bezier(.16,1,.3,1)"});
+      }
+      // Only a deliberate hover opens a menu. Crossing the toolbar while dragging
+      // or using a touchscreen must never change the active tool or keyboard focus.
+      function scheduleHover(node,event){
+        if(event.pointerType!=="mouse" || event.buttons || !hoverActions.has(node))return;
+        cancelDismiss();
+        clearTimeout(pending);
+        const {clientX,clientY}=event;
+        pending=setTimeout(()=>{
+          if(!node.disabled && !creation.inert &&
+              (node.matches(":hover") || node.contains(document.elementFromPoint(clientX,clientY))))hoverActions.get(node)();
+        },100);
+      }
+      function onHover(node,action){
+        hoverActions.set(node,action);
+        node.addEventListener("pointerenter",event=>scheduleHover(node,event));
+        node.addEventListener("pointerleave",()=>clearTimeout(pending));
+      }
+      function leave(){
+        if(!hoverOnly || !trigger)return;
+        const done=()=>{
+          close();
+          if(!dock.contains(document.activeElement))options.collapse();
+        };
+        if(reducedMotion.matches){done();return;}
+        exit=popup.animate([{opacity:1},{opacity:0,translate:"-4px 0"}],{duration:100,easing:"ease-in"});
+        exit.onfinish=done;
+      }
       const proxy=(source,toCanvas=false)=>({source,toCanvas});
       const ext=key=>{const row=extra.find(row=>row.key===key);return row?proxy(row.item,row.canvasOnly):null;};
       const act=(label,fn)=>({label,fn});
@@ -173,8 +212,10 @@
           act(tr("View options","Настройки вида"),()=>{if(active!=="canvas") switchView("canvas");options.showView();}),act(tr("Keyboard shortcuts","Горячие клавиши"),options.showHelp)]]
       ];
       function close(refocus=false) {
+        clearTimeout(pending);
+        cancelDismiss();
         if(!trigger)return;
-        const previous=trigger; trigger=branch=null;
+        const previous=trigger; trigger=branch=null; hoverOnly=false;
         previous.setAttribute("aria-expanded","false");
         if(refocus&&!creation.inert)previous.focus({preventScroll:true});
         popup.hidden=true;
@@ -186,6 +227,8 @@
         popup.style.maxWidth=Math.max(0,Math.floor(area.right-r.right-16))+"px";
         const upper=Math.max(8,area.top+8), lower=Math.min(window.innerHeight-8, area.bottom-8);
         popup.style.maxHeight=Math.max(1,lower-upper)+"px";
+        const offset=branch && !primary.hidden ? branch.item.offsetTop-primary.scrollTop-6 : 0;
+        secondary.style.marginTop=Math.max(0,Math.min(offset,primary.offsetHeight-secondary.offsetHeight))+"px";
         popup.style.top=(Math.max(upper, Math.min(r.top,lower-popup.offsetHeight))-d.top)+"px";
       }
       const labelOf=row=>row.label || row.source?.getAttribute("aria-label") || row.source?.textContent;
@@ -193,8 +236,10 @@
         panel.replaceChildren();
         for(const row of rows.filter(row=>row && !row.source?.hidden)){
           const item=button(labelOf(row),()=>{
+            clearTimeout(pending);
             if(row.rows){
-              if(branch?.item===item){hideBranch(true);return;}
+              hoverOnly=false;
+              if(branch?.item===item && !branch.hover){hideBranch(true);return;}
               openBranch(row,item); return;
             }
             close(true);
@@ -215,10 +260,16 @@
             item.setAttribute("aria-haspopup","menu");item.setAttribute("aria-expanded","false");
             const arrow=element("span","board-folder-arrow","›");arrow.setAttribute("aria-hidden","true");item.append(arrow);
           }
+          if(panel===primary)onHover(item,()=>{
+            if(!trigger || primary.hidden || branch?.item===item)return;
+            if(row.rows)openBranch(row,item,true);
+            else if(branch)hideBranch();
+          });
           panel.append(item);
         }
       }
       function hideBranch(refocus=false){
+        clearTimeout(pending);
         const prev=branch;branch=null;
         if(prev)prev.item.setAttribute("aria-expanded","false");
         primary.hidden=false;
@@ -226,9 +277,9 @@
         secondary.hidden=true;
         position();
       }
-      function openBranch(row,item){
+      function openBranch(row,item,hover=false){
         if(branch)hideBranch();
-        branch={row,item};
+        branch={row,item,hover};
         item.setAttribute("aria-expanded","true");
         render(secondary,row.rows);
         secondary.setAttribute("aria-label",row.label); secondary.hidden=false;
@@ -236,9 +287,10 @@
           const back=button(tr("‹ Back","‹ Назад"),()=>hideBranch(true));
           back.classList.add("board-folder-back");back.setAttribute("role","menuitem");secondary.prepend(back);
         }
-        secondary.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
+        if(!hover)secondary.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
         if(secondary.firstElementChild?.classList.contains("board-folder-back")) primary.hidden=true;
         position();
+        reveal(secondary);
       }
       const anchors=[];
       const history=creation.firstChild;
@@ -246,18 +298,29 @@
         const node=options.folderButton(label,path);node.dataset.toolFolder=key;
         if(key==="sticky")node.classList.add("board-primary");
         node.setAttribute("aria-haspopup","menu");node.setAttribute("aria-expanded","false");node.setAttribute("aria-controls",primary.id);
-        node.addEventListener("click",()=>{
-          if(trigger===node){close(true);return;}
-          close();trigger=node;node.setAttribute("aria-expanded","true");
+        function openFolder(hover){
+          if(trigger===node){
+            if(hover)return;
+            if(!hoverOnly){close(true);return;}
+            hoverOnly=false;
+            primary.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
+            return;
+          }
+          close();trigger=node;hoverOnly=hover;node.setAttribute("aria-expanded","true");
           primary.setAttribute("aria-label",label||menuLabel);
           primary.hidden=false;secondary.hidden=true;
           render(primary,rows);
           popup.hidden=false;position();
-          primary.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
-        });
+          reveal(primary);
+          if(!hover)primary.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
+        }
+        onHover(node,()=>openFolder(true));
+        node.addEventListener("click",()=>openFolder(false));
         creation.insertBefore(node,history); if(key!=="board")anchors.push(node);
       }
       popup.addEventListener("keydown",event=>{
+        clearTimeout(pending);
+        hoverOnly=false;
         const item=event.target.closest('button');
         const panel=item?.closest(".board-folder-panel");
         if(!panel)return;
@@ -271,13 +334,32 @@
         const index={ArrowUp:n-1,ArrowDown:n+1,Home:0,End:items.length-1}[event.key];
         if(index!==undefined && items.length){consume();items[(index+items.length)%items.length].focus({preventScroll:true});}
       });
-      document.addEventListener("pointerdown",e=>{if(trigger&&!dock.contains(e.target))close();},true);
+      dock.addEventListener("pointerenter",event=>{
+        cancelDismiss();
+        // Expanding a collapsed dock under a stationary mouse may not emit a second pointerenter.
+        scheduleHover(document.elementFromPoint(event.clientX,event.clientY)?.closest(".board-folder"),event);
+      });
+      dock.addEventListener("pointerleave",event=>{
+        clearTimeout(pending);
+        if(event.pointerType==="mouse" && hoverOnly) dismiss=setTimeout(leave,160);
+      });
+      document.addEventListener("pointerdown",e=>{
+        clearTimeout(pending);
+        if(trigger&&!dock.contains(e.target))close();
+      },true);
+      document.addEventListener("keydown",event=>{
+        clearTimeout(pending);
+        if(hoverOnly && event.key==="Escape" && !popup.contains(event.target)){
+          event.preventDefault();event.stopPropagation();close();
+        }
+      },true);
+      window.addEventListener("blur",()=>close());
       dock.addEventListener("focusout",e=>{if(trigger&&e.relatedTarget&&!dock.contains(e.relatedTarget))close();});
       creation.addEventListener("scroll",()=>position(),{passive:true});
       window.addEventListener("resize",()=>{
         if(!trigger)return;
         position();
-        if(branch && primary.hidden!==(parseFloat(popup.style.maxWidth)<425))openBranch(branch.row,branch.item);
+        if(branch && primary.hidden!==(parseFloat(popup.style.maxWidth)<425))openBranch(branch.row,branch.item,branch.hover);
       });
       return {close,open:()=>Boolean(trigger),state(){for(const node of anchors)node.disabled=!available;}};
     }

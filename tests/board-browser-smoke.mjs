@@ -167,7 +167,8 @@ try {
   await mouse("mouseMoved",coords.tx,coords.ty);
   assert.equal(await evaluate("q('.board-creation').inert"),false);
   await mouse("mouseMoved",coords.tx+1,coords.ty);
-  assert.equal(await evaluate("getComputedStyle(q('.board-primary .board-tool-hint')).display"),"block");
+  await until(()=>evaluate("q('[data-tool-folder=sticky]').getAttribute('aria-expanded')==='true' && !q('.board-folder-popup').hidden"),"hover opens the sticky menu");
+  assert.equal(await evaluate("getComputedStyle(q('.board-primary .board-tool-hint')).display"),"none");
   await mouse("mouseMoved",coords.x,coords.y);
   await mouse("mousePressed",coords.x,coords.y,{button:"middle",buttons:4,clickCount:1});
   await mouse("mouseMoved",coords.x+57,coords.y+39,{button:"middle",buttons:4});
@@ -176,7 +177,7 @@ try {
   assert.equal(await evaluate("q('.board-viewport').classList.contains('is-panning')"),false);
   assert.equal(await evaluate("q('.board-marquee-box').hidden"),true);
   await sleep(420);assert.equal(writes,noWrite);
-  console.log("OK Chrome: object clipboard, native editing passthrough, persistent undo, collapsing tooltips, middle-mouse pan");
+  console.log("OK Chrome: object clipboard, native editing passthrough, persistent undo, hover menus, middle-mouse pan");
 
 
   const camera = () => evaluate(`(() => {
