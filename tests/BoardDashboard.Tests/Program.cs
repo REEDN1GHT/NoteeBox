@@ -112,7 +112,25 @@ try
     using var badLayer = await Write(HttpMethod.Put,path,expanded with { Revision=workspace.Revision,Layers=expanded.Layers! with { Assignments=[new("missing","ui")] } });
     Check(oldClient.StatusCode==HttpStatusCode.Conflict && cycle.StatusCode==HttpStatusCode.BadRequest && badLayer.StatusCode==HttpStatusCode.BadRequest,
         "Workspace cannot be stripped by old clients and rejects cyclic tasks and dangling memberships");
-    foreach(var module in new[]{"kanban","task-views","diagrams","layer-panel","export","workspaces","code-tools","image-tools","templates","docs","tables","charts","local-tools","symbols","text-style","connector-tools","shape-style","ink-recognition","camera-tools"})
+    BoardPanel grid = new("tables",-301,222,820,462,"table");
+    BoardPanel lane = new("kanban",580,-40,900,520);
+    var arranged = expanded with { Revision=workspace.Revision, WorkspaceVersion=3, Panels=[grid,lane] };
+    foreach (var invalidPanels in new BoardPanel[][] {
+        [lane], [grid,lane,lane], [grid with {TableId="missing"}], [grid,lane with {Kind="unknown"}],
+        [grid,lane with {X=100001}], [grid,lane with {Width=479}], [grid,lane with {Height=2401}]
+    }) {
+        using var rejected = await Write(HttpMethod.Put,path,arranged with {Panels=invalidPanels});
+        Check(rejected.StatusCode==HttpStatusCode.BadRequest,"Rejects invalid or incomplete canvas panel geometry");
+    }
+    using var positioned = await Write(HttpMethod.Put,path,arranged);
+    positioned.EnsureSuccessStatusCode();
+    var savedPanels = (await http.GetFromJsonAsync<BoardSnapshot>(path))!;
+    Check(savedPanels.Panels?.SequenceEqual([grid,lane])==true && savedPanels.Kanban?.Cards.Length==2,
+        "Panel placement upgrades the existing task and table data");
+    using var oldPanelClient = await Write(HttpMethod.Put,path,expanded with {Revision=savedPanels.Revision});
+    Check(oldPanelClient.StatusCode==HttpStatusCode.Conflict,"A cached client cannot strip panel positions");
+    Check((await http.GetStringAsync("board-panels.css")).Contains(".board-panel"),"Serves canvas panel styles");
+    foreach(var module in new[]{"document","panels","kanban","task-views","diagrams","layer-panel","export","workspaces","code-tools","image-tools","templates","docs","tables","charts","local-tools","symbols","text-style","connector-tools","shape-style","ink-recognition","camera-tools"})
         Check((await http.GetStringAsync("board-"+module+".js")).Contains("NoteeBox"),"Serves local board module "+module);
     var backup = await http.GetFromJsonAsync<BoardBackup>(path + "/backup") ?? throw new Exception("Missing backup");
     Check(backup is {Format:"NoteeBox.Board", Version:1, Board:not null}, "Export uses versioned NoteeBox JSON");

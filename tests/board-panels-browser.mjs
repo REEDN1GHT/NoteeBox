@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+
+export async function testCanvasPanels({evaluate,command,until,saved,getBoard}) {
+  const panel=()=>getBoard().panels.find(p=>p.kind==="tables");
+  const history=code=>"q('.board-viewport').dispatchEvent(new KeyboardEvent('keydown',{code:'"+code+"',ctrlKey:true,bubbles:true,cancelable:true}))";
+  await saved(`q('.nt-cell').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+    q('.nt-inline').value='На холсте';arrow('.nt-inline','Tab')`,"inline cell");
+  assert.equal(getBoard().tables.items[0].rows[0].cells[0].value,"На холсте");
+  assert.equal(await evaluate("document.activeElement.dataset.c"),"1");
+  await evaluate("arrow('.nt-cell','F2');q('.nt-inline').value='Отмена';arrow('.nt-inline','Escape')");
+  assert.equal(await evaluate("q('.nt-cell').textContent"),"На холсте");
+  assert.equal(await evaluate("!!q('dialog[open]')"),false);
+  await saved(`q('.kb-quick-add').click();q('.kb-quick-title').value='Из колонки';arrow('.kb-quick-title','Enter')`,"inline task");
+  assert.equal(getBoard().kanban.cards.at(-1).title,"Из колонки");
+  assert.equal(await evaluate("[...document.querySelectorAll('tr[data-task] .tv-task-name')].some(c=>c.textContent==='Из колонки')"),true);
+  await saved("change('.tv-status-select','doing')","table to Kanban");
+  assert.equal(await evaluate("Boolean(q('.kb-column-body[data-column=doing] .kb-card'))"),true);
+  await saved("q('[data-panel=kanban] .bp-header button:last-child').click()","hide Kanban");
+  assert.equal(getBoard().kanban.cards.length,2);
+  assert.equal(await evaluate("!!q('[data-panel=kanban]')"),false);
+  await saved("tab('kanban')","restore Kanban");
+  assert.equal(await evaluate("document.querySelectorAll('.kb-card').length"),2);
+  await saved("tab('tables')","another grid");
+  assert.equal(getBoard().tables.items.length,2);
+  assert.notEqual(getBoard().tables.items[1].id,panel().tableId);
+  await saved(`window.confirm=()=>true;[...document.querySelectorAll('[data-panel=tables] .bp-header button:last-child')].at(-1).click()`,"remove second grid");
+  assert.equal(getBoard().tables.items.length,1);
+  assert.equal(getBoard().tables.items[0].rows[0].cells[0].value,"На холсте");
+  await saved(history("KeyZ"),"restore grid with placement");
+  assert.equal(await evaluate("document.querySelectorAll('.nt-shell').length"),2);
+  await saved(history("KeyY"),"redo grid removal");
+  await evaluate("q('[data-panel=tables] .bp-header button:nth-of-type(2)').click()");
+  const settle=()=>until(()=>evaluate("!q('.board-viewport').classList.contains('is-navigating')"),"camera idle");
+  await settle();
+  await evaluate(history("Minus"));
+  await settle();
+  async function drag(selector,dx,dy) {
+    const {x,y,scale}=await evaluate(`(()=>{const n=q('[data-panel=tables] ${selector}'),r=n.getBoundingClientRect();
+      return {x:r.x+r.width/2,y:r.y+r.height/2,scale:r.width/n.offsetWidth}})()`);
+    assert.ok(scale>0 && scale<1);
+    const hit=await evaluate("document.elementFromPoint("+x+","+y+")?.closest('[data-panel=tables] "+selector+"')?.className");
+    assert.ok(hit,JSON.stringify({x,y,scale,element:await evaluate("document.elementFromPoint("+x+","+y+")?.outerHTML.slice(0,200)")}));
+    const revision=getBoard().revision;
+    const mouse=(type,x,y,buttons)=>command("Input.dispatchMouseEvent",{type,x,y,button:"left",buttons,clickCount:1});
+    await mouse("mousePressed",x,y,1);
+    await mouse("mouseMoved",x+dx,y+dy,1);
+    await mouse("mouseReleased",x+dx,y+dy,0);
+    await until(()=>getBoard().revision>revision,"commit "+selector);
+    return scale;
+  }
+  const exported=await evaluate(`(()=>{
+    const api=window.NoteeBoxExport;let snapshot;
+    window.NoteeBoxExport={...api,exportBoard(data){snapshot=data;}};
+    folder('frames');q('[data-local-board-action=export]').click();
+    q('dialog.local-export[open] .local-export-actions button:last-child').click();window.NoteeBoxExport=api;
+    const drawing=api.makeBoardSvg(snapshot).svg;
+    return drawing.includes('На холсте') && drawing.includes('Из колонки') && drawing.includes('Гант');
+  })()`);
+  assert.equal(exported,true,"panel data is part of board export");
+  const original=panel(),scale=await drag(".bp-header",28,16);
+  assert.ok(Math.abs(panel().x-original.x-28/scale)<2);
+  assert.ok(Math.abs(panel().y-original.y-16/scale)<2);
+  const moved=panel(),zoom=await drag(".bp-resize",-40,-29);
+  assert.ok(Math.abs(panel().width-moved.width+40/zoom)<2);
+  assert.ok(Math.abs(panel().height-moved.height+29/zoom)<2);
+  await saved(history("KeyZ"),"single gesture undo");
+  assert.deepEqual(panel(),moved);
+  await saved(history("KeyY"),"single gesture redo");
+  assert.ok(panel().width<moved.width);
+  assert.equal(await evaluate("!q('.board-viewport').hidden && !q('.board-bottom').hidden && !q('dialog[open]')"),true);
+  console.log("OK Chrome: inline cells and task entry, shared statuses, hide and restore, independent grids, pointer move and resize under zoom, undo/redo");
+}

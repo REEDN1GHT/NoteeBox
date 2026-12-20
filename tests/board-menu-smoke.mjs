@@ -56,7 +56,11 @@ const server = createServer(async (req,res) => {
       const n=opens; check(right(editor,100,100) && opens===n && !q('[role=menu]'),'preserve native editing menu');
       right(view,100,100); outside.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
       check(!q('[role=menu]'),'dismiss on outside click');
-      right(grip,120,110); outside.focus(); check(!q('[role=menu]'),'dismiss on outside focus');
+      right(grip,120,110); outside.focus();
+      check(document.activeElement===outside,'outside focus');
+      // Chrome --dump-dom can set activeElement without dispatching focusin for an inactive window.
+      if(!document.hasFocus()) outside.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));
+      check(!q('[role=menu]'),'dismiss on outside focus');
       menu.destroy(); check(right(grip,120,110) && !q('[role=menu]'),'detach');
       document.body.dataset.result='pass';
     } catch(e) { document.body.dataset.result='fail'; document.body.dataset.error=String(e); }

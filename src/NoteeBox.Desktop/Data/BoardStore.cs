@@ -14,10 +14,12 @@ internal sealed record BoardFrame(string Id, string Title, int X, int Y, int Wid
 internal sealed record BoardGroup(string Id, string[] Members);
 internal sealed record BoardSnapshot(long Revision, BoardCard[] Cards, BoardConnection[] Connections,
     string? Name = null, string? Day = null, BoardStroke[]? Strokes = null, BoardFrame[]? Frames = null, BoardGroup[]? Groups = null, string[]? LockedIds = null,
-    BoardKanban? Kanban = null, BoardDiagrams? Diagrams = null, BoardLayers? Layers = null, BoardCode? Code = null, BoardImages? Images = null, BoardDocuments? Docs = null, BoardDocuments? Slides = null, BoardTables? Tables = null, BoardChart[]? Charts = null, BoardWidgets? Widgets = null, BoardComments? Comments = null, BoardSavedTemplate[]? Templates = null);
+    BoardKanban? Kanban = null, BoardDiagrams? Diagrams = null, BoardLayers? Layers = null, BoardCode? Code = null, BoardImages? Images = null, BoardDocuments? Docs = null, BoardDocuments? Slides = null, BoardTables? Tables = null, BoardChart[]? Charts = null, BoardWidgets? Widgets = null, BoardComments? Comments = null, BoardSavedTemplate[]? Templates = null, BoardPanel[]? Panels = null);
+internal sealed record BoardPanel(string Kind, [property: JsonRequired] double X, [property: JsonRequired] double Y,
+    int Width, int Height, string? TableId = null);
 internal sealed record BoardBackup(string Format, int Version, BoardSnapshot? Board);
 internal sealed record BoardEdit(long? Revision, BoardCard[]? Cards, BoardConnection[]? Connections, BoardStroke[]? Strokes = null, BoardFrame[]? Frames = null, BoardGroup[]? Groups = null, string[]? LockedIds = null, int? GeometryVersion = null,
-    int? WorkspaceVersion = null, BoardKanban? Kanban = null, BoardDiagrams? Diagrams = null, BoardLayers? Layers = null, BoardCode? Code = null, BoardImages? Images = null, BoardDocuments? Docs = null, BoardDocuments? Slides = null, BoardTables? Tables = null, BoardChart[]? Charts = null, BoardWidgets? Widgets = null, BoardComments? Comments = null, BoardSavedTemplate[]? Templates = null);
+    int? WorkspaceVersion = null, BoardKanban? Kanban = null, BoardDiagrams? Diagrams = null, BoardLayers? Layers = null, BoardCode? Code = null, BoardImages? Images = null, BoardDocuments? Docs = null, BoardDocuments? Slides = null, BoardTables? Tables = null, BoardChart[]? Charts = null, BoardWidgets? Widgets = null, BoardComments? Comments = null, BoardSavedTemplate[]? Templates = null, BoardPanel[]? Panels = null);
 internal sealed record BoardView([property: JsonRequired] double Cx, [property: JsonRequired] double Cy,
     [property: JsonRequired] double Zoom, bool? Grid = null, BoardGridStyle? GridStyle = null, BoardBookmark[]? Bookmarks = null);
 internal sealed record BoardGridStyle(string Mode,int Step,string Color,int Opacity,string? Background);
@@ -79,7 +81,7 @@ internal sealed partial class BoardStore(string directory)
             Points = stroke.Points.Length <= 48 ? stroke.Points :
                 Enumerable.Range(0, 48).Select(i => stroke.Points[(stroke.Points.Length - 1) * i / 47]).ToArray()
         }).ToArray();
-        return new BoardSummary(id, board.Name, board.Day, board.Revision, board.Cards.Length + (board.Strokes?.Length ?? 0) + (board.Frames?.Length ?? 0), preview,
+        return new BoardSummary(id, board.Name, board.Day, board.Revision, board.Cards.Length + (board.Strokes?.Length ?? 0) + (board.Frames?.Length ?? 0) + (board.Panels?.Length ?? 0), preview,
             board.Connections.Where(edge => ids.Contains(edge.From) && ids.Contains(edge.To)).ToArray(), ink);
     }
 
@@ -104,6 +106,7 @@ internal sealed partial class BoardStore(string directory)
         ValidateExtra(source.Docs, source.Slides, source.Tables, source.Charts);
         ValidateLocalTools(source.Widgets, source.Comments);
         ValidateSavedTemplates(source.Templates);
+        ValidatePanels(source.Panels, source.Tables, source.Kanban);
         var name = source.Name ?? (source.Day is { } day && ValidDay(day) ? day : null);
         var board = WithDetails(source with { Revision = 1 }, new(name, source.Day, null));
         var id = Guid.NewGuid().ToString("N");
@@ -198,17 +201,20 @@ internal sealed partial class BoardStore(string directory)
         ValidateExtra(edit.Docs, edit.Slides, edit.Tables, edit.Charts);
         ValidateLocalTools(edit.Widgets, edit.Comments);
         ValidateSavedTemplates(edit.Templates);
+        ValidatePanels(edit.Panels, edit.Tables, edit.Kanban);
         lock (_gate)
         {
             var current = CheckRevision(path, edit.Revision);
-            if (edit.WorkspaceVersion != 2 && (current.Code is not null || current.Images is not null || edit.Code is not null || edit.Images is not null
+            if ((current.Panels is not null || edit.Panels is not null) && (edit.WorkspaceVersion != 3 || edit.Panels is null))
+                throw new InvalidOperationException("Refresh the application before saving this board.");
+            if (edit.WorkspaceVersion is not (2 or 3) && (current.Code is not null || current.Images is not null || edit.Code is not null || edit.Images is not null
                 || current.Docs is not null || current.Slides is not null || current.Tables is not null || current.Charts is not null
                 || edit.Docs is not null || edit.Slides is not null || edit.Tables is not null || edit.Charts is not null
                 || current.Widgets is not null || current.Comments is not null || edit.Widgets is not null || edit.Comments is not null
                 || current.Templates is not null || edit.Templates is not null
                 || current.Cards.Any(c=>c.Format is not null || c.ShapeStyle is not null || c.SymbolId is not null || c.Tags is not null || c.Reaction is not null) || current.Connections.Any(c=>c.Style is not null)))
                 throw new InvalidOperationException("Refresh the application before saving this board.");
-            if (edit.WorkspaceVersion is not (1 or 2) && (current.Kanban is not null || current.Diagrams is not null || current.Layers is not null
+            if (edit.WorkspaceVersion is not (1 or 2 or 3) && (current.Kanban is not null || current.Diagrams is not null || current.Layers is not null
                 || edit.Kanban is not null || edit.Diagrams is not null || edit.Layers is not null))
                 throw new InvalidOperationException("Refresh the application before saving this board.");
             // Cached clients that do not understand geometry must not overwrite edits that use it.
@@ -223,7 +229,7 @@ internal sealed partial class BoardStore(string directory)
                 throw new InvalidOperationException("Refresh the application before saving this board.");
             var next = current with { Revision = current.Revision + 1, Cards = edit.Cards!, Connections = edit.Connections!,
                 Strokes = edit.Strokes ?? current.Strokes, Frames = edit.Frames ?? current.Frames, Groups = edit.Groups ?? current.Groups,
-                LockedIds = edit.LockedIds ?? current.LockedIds, Kanban = edit.Kanban, Diagrams = edit.Diagrams, Layers = edit.Layers, Code = edit.Code, Images = edit.Images, Docs = edit.Docs, Slides = edit.Slides, Tables = edit.Tables, Charts = edit.Charts, Widgets = edit.Widgets, Comments = edit.Comments, Templates = edit.Templates };
+                LockedIds = edit.LockedIds ?? current.LockedIds, Kanban = edit.Kanban, Diagrams = edit.Diagrams, Layers = edit.Layers, Code = edit.Code, Images = edit.Images, Docs = edit.Docs, Slides = edit.Slides, Tables = edit.Tables, Charts = edit.Charts, Widgets = edit.Widgets, Comments = edit.Comments, Templates = edit.Templates, Panels = edit.Panels };
             Write(path, next);
             return next;
         }
@@ -266,6 +272,7 @@ internal sealed partial class BoardStore(string directory)
             ValidateExtra(snapshot.Docs, snapshot.Slides, snapshot.Tables, snapshot.Charts);
             ValidateLocalTools(snapshot.Widgets, snapshot.Comments);
             ValidateSavedTemplates(snapshot.Templates);
+            ValidatePanels(snapshot.Panels, snapshot.Tables, snapshot.Kanban);
             var id = Path.GetFileNameWithoutExtension(path);
             if (snapshot.Name is null && ValidDay(id))
                 return snapshot with { Day = id };
@@ -390,6 +397,30 @@ internal sealed partial class BoardStore(string directory)
 
     private static bool ValidId(string? id) => id is { Length: > 0 and <= 64 }
         && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+
+    // Missing geometry denotes a legacy board. An empty array means all task views are hidden.
+    private static void ValidatePanels(BoardPanel[]? panels, BoardTables? tables, BoardKanban? kanban)
+    {
+        if (panels is null) return;
+        if (panels.Length > 15) throw new ArgumentException("Too many panels.");
+        var unplaced = (tables?.Items ?? []).Select(table => table.Id).ToHashSet(StringComparer.Ordinal);
+        var taskViews = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var panel in panels)
+        {
+            if (panel is null || !ValidCoordinate(panel.X) || !ValidCoordinate(panel.Y)
+                || panel.Width is < 480 or > 3200 || panel.Height is < 300 or > 2400)
+                throw new ArgumentException("Invalid panel geometry.");
+            if (panel.Kind == "tables")
+            {
+                if (panel.TableId is null || !unplaced.Remove(panel.TableId))
+                    throw new ArgumentException("Unknown or duplicate panel table.");
+            }
+            else if (panel.Kind is not ("kanban" or "table" or "timeline") || panel.TableId is not null
+                || kanban is null || !taskViews.Add(panel.Kind))
+                throw new ArgumentException("Invalid task panel.");
+        }
+        if (unplaced.Count > 0) throw new ArgumentException("Missing table geometry.");
+    }
 
     private static bool ValidCoordinate(double value) => double.IsFinite(value) && Math.Abs(value) <= 100_000;
 

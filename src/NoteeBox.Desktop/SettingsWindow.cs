@@ -97,8 +97,6 @@ internal sealed class SettingsWindow : Window
         var updateSection = new StackPanel { Spacing = 6, Children = { updateHeading,
             new TextBlock { Text = text.Format("update.current", updates.Status.CurrentVersion) }, auto,
             _updateNotice, new WrapPanel { Children = { check, details } } } };
-        if (!updates.Status.InstallationSupported)
-            updateSection.Children.Add(new TextBlock { Text = text["update.read_only"], TextWrapping = TextWrapping.Wrap });
         var separator2 = new Border();
         separator2.Classes.Add("rule");
         Content = new ScrollViewer { Content = new StackPanel { Spacing = 16, Margin = new Thickness(24),

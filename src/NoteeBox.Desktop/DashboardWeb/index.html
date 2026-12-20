@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="board-diagrams.css">
   <link rel="stylesheet" href="board-task-views.css">
   <link rel="stylesheet" href="board-layer-panel.css">
+  <link rel="stylesheet" href="board-panels.css">
   <link rel="stylesheet" href="board-workspaces.css">
   <link rel="stylesheet" href="board-menu.css">
   <script src="board-geometry.js" defer></script>
@@ -53,6 +54,8 @@
   <script src="board-ink-recognition.js" defer></script>
   <link rel="stylesheet" href="board-camera-tools.css">
   <script src="board-camera-tools.js" defer></script>
+  <script src="board-document.js" defer></script>
+  <script src="board-panels.js" defer></script>
   <script src="board-workspaces.js" defer></script>
   <script src="board.js" defer></script>
   <script src="board-backup.js" defer></script>
@@ -213,7 +216,6 @@
       </header>
       <p>{{productName}} · <span data-text="version"></span> {{version}}</p>
       <p id="updates-dialog-status" role="status"></p>
-      <p id="updates-mode"></p>
       <div class="dialog-actions">
         <button type="button" class="button" id="updates-dialog-check" data-text="checkUpdates"></button>
         <button type="button" class="button primary" id="updates-native" data-text="openUpdater" hidden></button>

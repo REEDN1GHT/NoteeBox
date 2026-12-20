@@ -51,7 +51,10 @@ export async function verifyWorkspaces({evaluate,command,until,saved,ready,helpe
   assert.equal(await evaluate(`q('tr[data-task="${task.id}"] .tv-task-name').textContent`),task.title);
   await saved(`q('tr[data-task="${task.id}"] .tv-task-name').click();change('.tv-form [name=title]','Проверка общей задачи');q('.tv-form').requestSubmit();`,"edit same task in table");
   assert.equal(getBoard().kanban.cards[0].title,"Проверка общей задачи");
-  await evaluate("tab('timeline')");
+  await saved("tab('timeline')","place Gantt on canvas");
+  assert.equal(await evaluate("!q('.board-viewport').hidden && document.querySelectorAll('.board-layer .board-panel').length===3"),true);
+  assert.equal(await evaluate("q('.kb-card strong').textContent"),"Проверка общей задачи");
+  assert.deepEqual(getBoard().panels.map(p=>p.kind),["kanban","table","timeline"]);
   assert.equal(await evaluate("Boolean(q('.tv-bar'))"),true);
   await evaluate("tool('diagrams')");
   assert.equal(await evaluate("Boolean(q('dialog[open] [data-nbd-node]') || q('dialog[open] .nbd-canvas'))"),true);
@@ -64,8 +67,10 @@ export async function verifyWorkspaces({evaluate,command,until,saved,ready,helpe
   assert.equal(await evaluate("q('.tv-task-name').textContent"),"Проверка общей задачи");
   console.log("OK Chrome: integrated layer membership, visibility and inherited lock; shared Kanban/Table/Gantt; diagrams and persistence after reload");
   await evaluate('window.launch=window.tool');
-  await evaluate("tab('tables')");
+  assert.equal(await evaluate("document.querySelectorAll('.board-layer .board-panel').length"),3);
+  await saved("tab('tables')","place grid on canvas");
   assert.equal(await evaluate("Boolean(q('.nt-shell')?.getClientRects().length)"),true,"universal tables view");
+  await (await import("./board-panels-browser.mjs")).testCanvasPanels({evaluate,command,until,saved,getBoard});
   for(const [key,selector] of [["charts","dialog.board-charts"],["docs","dialog.board-docs"],["slides","dialog.board-docs"],["code",".local-board-aux dialog"],["widgets",".local-board-aux dialog"],["comments",".local-board-aux dialog"]]) {
     await evaluate(`launch('${key}')`);
     assert.equal(await evaluate(`[...document.querySelectorAll('${selector}')].some(d=>d.open)`),true,key);

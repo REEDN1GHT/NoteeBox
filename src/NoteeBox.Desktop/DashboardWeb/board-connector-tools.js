@@ -115,5 +115,93 @@ function mount(host,api){
   status.textContent="";if(!dialog.open)dialog.showModal();
  },close};
 }
-window.NoteeBoxConnectorTools={mount,path,marker};
+// Clipboard JSON is untrusted. Keep only the fields accepted by the board store.
+function copyStyle(style,offset) {
+  const end=value=>value==="none" || typeof value==="string" && Object.hasOwn(markerPaths,value);
+  if(!style || !pathKinds.includes(style.kind) || typeof style.color!=="string" || !/^#[0-9a-f]{6}$/i.test(style.color)
+    || !inRange(style.width,1,20) || !inRange(style.opacity,0,1) || !["solid","dash","dot"].includes(style.dash)
+    || !end(style.start) || !end(style.end) || !inRange(style.bend,0,40) || !inRange(style.labelPosition,0,1)
+    || !Array.isArray(style.points) || style.points.length>32 || !style.points.every(controlPoint)) return null;
+  const clamp=value=>Math.max(-100000,Math.min(100000,value));
+  const {kind,color,width,opacity,dash,start,end:tip,bend,labelPosition}=style;
+  const points=style.points.map(p=>({x:clamp(p.x+offset.x),y:clamp(p.y+offset.y)}));
+  return {kind,color,width,opacity,dash,start,end:tip,bend,labelPosition,points};
+}
+
+// Cache by edge identity and endpoint geometry, including the temporary drag preview.
+// Replacing a style or restoring history invalidates just the affected SVG groups.
+function createRenderer(surface,{svg,route,isLocked,isLayerHidden,open}) {
+  const head=svg("marker",{id:"board-edge-head",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:6,markerHeight:6,orient:"auto"});
+  head.append(svg("path",{d:"M0 0 L10 5 L0 10 z",class:"board-arrowhead"}));
+  const defs=svg("defs");
+  defs.append(head);
+  surface.append(defs);
+  const cache=new Map();
+  const geometry=c=>[c.x,c.y,c.width,c.height,c.rotation,c.shape].join(",");
+  function paint(group,edge,route,editable,animate) {
+    const {x1,y1,x2,y2,d,labelX,labelY}=route;
+    const style=edge.style;
+    const styledPath=style && path(route,style);
+    const line=styledPath ? svg("path",{d:styledPath,class:"board-elbow-line"}) : d ? svg("path",{d,class:"board-elbow-line"}) : svg("line",{x1,y1,x2,y2});
+    if(style){
+      Object.assign(line.style,{stroke:style.color,strokeWidth:String(style.width),opacity:String(style.opacity),fill:"none",strokeDasharray:style.dash==="dash"?"7 5":style.dash==="dot"?"1 4":"none",strokeLinecap:"round"});
+      for(const [which,kind] of [["start",style.start],["end",style.end]]) if(kind!=="none"){
+        const headId="board-style-head-"+kind;
+        if(!defs.querySelector("#"+headId)){
+          const head=svg("marker",{id:headId,viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:6,markerHeight:6,orient:"auto-start-reverse"});
+          for(const spec of marker(kind))head.append(svg(spec.tag,spec.attrs)); defs.append(head);
+        }
+        line.setAttribute("marker-"+which,"url(#"+headId+")");
+      }
+    } else if (edge.directed) line.setAttribute("marker-end","url(#board-edge-head)");
+    group.append(line);
+    if (animate) {
+      line.setAttribute("pathLength","1");
+      line.animate([{strokeDasharray:"1 1",strokeDashoffset:1},{strokeDasharray:"1 1",strokeDashoffset:0}],
+        {duration:230,easing:"cubic-bezier(.22,.8,.36,1)"});
+    }
+    let lx=labelX,ly=labelY;
+    if(styledPath && edge.label){try{const p=line.getPointAtLength(line.getTotalLength()*style.labelPosition);if(Number.isFinite(p.x)&&Number.isFinite(p.y)){lx=p.x;ly=p.y;}}catch{}}
+    if(editable){
+      const hit=(styledPath||d)?svg("path",{d:styledPath||d}):svg("line",{x1,y1,x2,y2});
+      hit.setAttribute("class","board-edge-interaction");hit.setAttribute("tabindex","0");hit.setAttribute("role","button");
+      hit.setAttribute("aria-label",edge.label || (document.documentElement.lang==="ru"?"Настроить соединение":"Edit connection"));
+      hit.addEventListener("dblclick",e=>{e.stopPropagation();open(edge);});
+      hit.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.stopPropagation();e.preventDefault();open(edge);}});
+      group.append(hit);
+    }
+    if (edge.label) {
+      const label = svg("text",{x:lx,y:ly-6,class:"board-edge-label","text-anchor":"middle"});
+      label.textContent=edge.label; group.append(label);
+    }
+  }
+  return (cards,connections,preview,newEdge)=>{
+    const nodes=new Map(cards.map(c=>[c.id,preview?.get(c.id)??c]));
+    const keep=new Set();
+    for(const edge of connections) {
+      const from=nodes.get(edge.from),to=nodes.get(edge.to);
+      if(!from || !to || isLayerHidden(edge.from) || isLayerHidden(edge.to)) continue;
+      const editable=!isLocked(edge.from) && !isLocked(edge.to);
+      const signature=[geometry(from),geometry(to),edge.elbow,edge.directed,editable,edge.label].join("|");
+      const previous=cache.get(edge);
+      if(previous?.signature===signature && previous.style===edge.style) {
+        keep.add(edge);
+        continue;
+      }
+      const line=route(from,to,edge.elbow);
+      if(!line) continue;
+      const group=svg("g");
+      paint(group,edge,line,editable,edge===newEdge);
+      if(previous) previous.group.replaceWith(group);
+      else surface.append(group);
+      keep.add(edge);
+      cache.set(edge,{signature,style:edge.style,group});
+    }
+    for(const [edge,entry] of cache) if(!keep.has(edge)){
+      entry.group.remove();
+      cache.delete(edge);
+    }
+  };
+}
+window.NoteeBoxConnectorTools={mount,path,marker,copyStyle,createRenderer};
 })();

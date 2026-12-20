@@ -60,7 +60,6 @@
   "app.ring_hint": "Close",
   "update.automatic": "Automatically check for updates",
   "update.check_full": "Check for updates",
-  "update.read_only": "This build can only check for new versions. In-app installation requires an installed copy of NoteeBox with signed updates configured.",
   "update.notice": "A new version is available: {0}.",
   "update.idle": "Updates have not been checked yet.",
   "update.title": "Updates",

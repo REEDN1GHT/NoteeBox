@@ -33,6 +33,8 @@ export async function testBoardMenu({evaluate,saved,until,getBoard}) {
     await until(()=>evaluate("window.items?.length===1"),"menu copy to isolated mock clipboard");
     await saved("openFor(null);act('paste')","context paste");
     board=getBoard(); assert.equal(board.cards.length,5); assert.equal(board.groups.length,2);
+    const source=board.connections[0].style,offsetX=board.cards[3].x-board.cards[0].x,offsetY=board.cards[3].y-board.cards[0].y;
+    assert.deepEqual(board.connections.at(-1).style,{...source,points:source.points.map(p=>({x:p.x+offsetX,y:p.y+offsetY}))});
     await saved("viewportKey('KeyZ',{ctrlKey:true})","undo context paste");
     await evaluate("window.deny=true;openFor('a');act('cut')");
     await until(()=>evaluate("q('.board-status').textContent.includes('Ctrl+X')"),"clipboard denial");

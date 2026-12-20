@@ -156,12 +156,24 @@
   }
 
 
-  function mount(host,{getData,commit,lang,insert,insertKinds=["sticky"]}) {
+  function create(lang,items) {
+    const t=copy[lang==="ru"?"ru":"en"];
+    const cells=items.reduce((n,x)=>n+x.rows.length*x.columns.length,0);
+    const chars=items.reduce((n,x)=>n+x.columns.reduce((v,c)=>v+c.name.length+c.options.join("").length,0)
+      +x.rows.reduce((v,row)=>v+row.cells.reduce((sum,c)=>sum+c.value.length,0),0),0);
+    const columns=Array.from({length:5},(_,i)=>column(letter(i)));
+    if(items.length>=limits.tables || cells+30>limits.cells || chars+5>limits.text) return null;
+    let n=1;
+    while(items.some(item=>item.name===t.table+" "+n)) n++;
+    return {id:id(),name:t.table+" "+n,columns,rows:Array.from({length:6},()=>freshRow(columns)),merges:[]};
+  }
+
+  function mount(host,{getData,commit,lang,insert,insertKinds=["sticky"],tableId}) {
     const language=String(lang||document.documentElement.lang).startsWith("ru")?"ru":"en",t=copy[language];
     const empty={items:[]};
     const model=()=>getData()||empty;
     let active="",mode="grid",query="",filter="",sort="",descending=false,group="",selected=null,anchor=null,condition;
-    let rowsSelected=new Set(), editor=null;
+    const rowsSelected=new Set();
     const shell=text("section",null,"nt-shell"), toolbar=text("header",null,"nt-tools"), filters=text("div",null,"nt-filters"), actions=text("div",null,"nt-actions");
     const scroll=text("div",null,"nt-scroll"), status=text("p",null,"nt-status");status.setAttribute("role","status");status.hidden=true;
     const dialog=text("dialog",null,"nt-dialog");
@@ -181,7 +193,8 @@
       return true;
     }
     function mutate(fn,focus) {
-      const next=structuredClone(model()), table=current(next);
+      const next={items:model().items.map(item=>item.id===active ? structuredClone(item) : item)};
+      const table=current(next);
       if(table)table.merges??=[];
       if(fn(table,next)===false || !commitData(next))return false;
       if(dialog.open)dialog.close();
@@ -217,6 +230,8 @@
     function render(focus) {
       if(host.hidden)return;
       const m=model();
+      if(tableId) active=tableId;
+      if(tableId && !current(m)) return;
       if(!current(m)){active=m.items[0]?.id||"";selected=anchor=null;rowsSelected.clear();}
       const table=current(m);
       toolbar.replaceChildren(file);
@@ -224,6 +239,7 @@
       chooser.addEventListener("change",()=>{active=chooser.value;resetFilters();render();});
       toolbar.append(text("h2",t.tables),chooser,button(t.newTable,()=>editTable(), "nt-primary"),button(t.import,()=>file.click()));
       toolbar.children[3].disabled=m.items.length>=limits.tables;
+      if(tableId) toolbar.replaceChildren(file,toolbar.lastElementChild);
       filters.replaceChildren();actions.replaceChildren();filters.hidden=actions.hidden=!table;
       if(!table){scroll.replaceChildren(text("p",t.empty,"nt-empty"));return;}
       toolbar.append(button(t.editTable,()=>editTable(table.id)),button(t.csv,()=>exportFile(false)),button(t.xlsx,()=>exportFile(true)));
@@ -252,7 +268,9 @@
       const config=select([["",t.editColumn],...table.columns.map((c,i)=>[String(i),c.name+(c.hidden?" · "+t.hidden.toLocaleLowerCase(language):"")])],"",t.editColumn);
       config.addEventListener("change",()=>{const v=config.value;config.value="";if(v!=="")editColumn(Number(v));});
       const configRow=button(t.editRow,()=>{if(selected)editRow(selected.r);else if(table.rows.length)editRow(0);});configRow.disabled=!table.rows.length;
-      actions.append(ar,ac,config,configRow);
+      actions.append(ar,ac);
+      if(tableId) actions.append(button(t.newCell,()=>{if(selected) editCell(selected.r,selected.c);else if(table.rows.length)editCell(0,0);}));
+      actions.append(config,configRow);
       if(mode==="grid"){
         actions.append(button(t.merge,()=>combine()),button(t.split,()=>split()));
       }
@@ -324,9 +342,17 @@
             if(offsets.has(c)){holder.classList.add("nt-pinned");holder.style.left=offsets.get(c)+"px";}
             if(merge){holder.rowSpan=merge.rows;holder.colSpan=merge.cols;}
             b.addEventListener("click",e=>selectCell(r,c,e.shiftKey,false));
-            b.addEventListener("dblclick",()=>editCell(r,c));
+            b.addEventListener("dblclick",()=>tableId ? inlineCell(b,r,c) : editCell(r,c));
             b.addEventListener("keydown",e=>{
-              if(e.key==="Enter"||e.key==="F2"){e.preventDefault();editCell(r,c);return;}
+              if(e.isComposing)return;
+              if(e.key==="Enter"||e.key==="F2"){
+                e.preventDefault();
+                if(tableId && !e.ctrlKey && !e.metaKey) inlineCell(b,r,c); else editCell(r,c);
+                return;
+              }
+              if(tableId && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key.length===1 || e.key==="Delete" || e.key==="Backspace")){
+                e.preventDefault();inlineCell(b,r,c,e.key.length===1?e.key:"");return;
+              }
               const step={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];if(!step)return;
               const order=orderRows.flatMap(v=>v.rows);
               let ir=order.indexOf(r),ic=pairs.indexOf(c), target;
@@ -360,15 +386,17 @@
     }
 
 
+    function remove() {
+      const table=current();
+      if(!table || !confirm(t.confirmTable))return;
+      mutate((x,m)=>{m.items=m.items.filter(q=>q.id!==table.id);active="";resetFilters();});
+    }
     function editTable(existing) {
       const table=model().items.find(x=>x.id===existing);
       dialogForm(table?t.editTable:t.newTable,(body,report)=>{
         const name=input(table?.name||t.table+" "+(model().items.length+1),"text",80);name.required=true;
         body.append(label(t.title,name));
-        if(table)body.append(button(t.removeTable,()=>{
-          if(!confirm(t.confirmTable))return;
-          mutate((x,m)=>{m.items=m.items.filter(q=>q.id!==table.id);active="";resetFilters();});
-        },"nt-danger"));
+        if(table)body.append(button(t.removeTable,remove,"nt-danger"));
         return ()=>{
           if(!name.value.trim()){report(t.title);return;}
           if(table)mutate(x=>{x.name=name.value.trim();});
@@ -380,6 +408,58 @@
         };
       });
     }
+    function inlineCell(b,r,c,seed) {
+      const table=current(), col=table.columns[c], data=table.rows[r].cells[c];
+      if(["attachment","multi"].includes(col.type)) return editCell(r,c);
+      if(col.type==="checkbox") {
+        mutate(x=>{x.rows[r].cells[c].value=data.value==="true"?"false":"true";},true);
+        return;
+      }
+      const choice=["select","priority","status"].includes(col.type) && col.options.length;
+      const field=choice ? select([["",t.blank],...col.options.map(v=>[v,v])],data.value,t.cell)
+        : input(seed??data.value,["date","time"].includes(col.type)?col.type:"text");
+      field.classList.add("nt-inline");
+      field.setAttribute("aria-label",t.cell+" "+letter(c)+(r+1));
+      selectCell(r,c,false,false);
+      b.hidden=true;
+      b.after(field);
+      field.focus({preventScroll:true});
+      if(seed===undefined && field.type==="text") field.select();
+      let done=false;
+      function finish(save,focus,tab=0) {
+        if(done || !field.isConnected)return;
+        const val=normalize(field.value,col.type,col.options);
+        if(save && val===null) {
+          feedback(t.invalid);
+          if(focus){field.setAttribute("aria-invalid","true");return;}
+          save=false;
+        }else feedback("");
+        done=true;
+        const cells=[...scroll.querySelectorAll(".nt-cell")], next=cells[cells.indexOf(b)+tab]??b;
+        const row=Number(next.dataset.r),column=Number(next.dataset.c);
+        if(save && val!==data.value) {
+          const latest=model(), item=current(latest);
+          if(item.rows[r]?.id!==table.rows[r].id || item.columns[c]?.id!==col.id) return render();
+          const updated=structuredClone(item);
+          updated.rows[r].cells[c].value=val;
+          if(!commitData({items:latest.items.map(x=>x===item?updated:x)})) {
+            done=false;
+            return;
+          }
+          paintTable();
+        }else {field.remove();b.hidden=false;}
+        selectCell(row,column,false,focus);
+        if(tab) document.activeElement?.scrollIntoView({block:"nearest",inline:"nearest"});
+      }
+      field.addEventListener("keydown",event=>{
+        if(event.isComposing || !["Escape","Enter","Tab"].includes(event.key)) return;
+        event.preventDefault();
+        finish(event.key!=="Escape",true,event.key==="Tab"?(event.shiftKey?-1:1):0);
+      });
+      field.addEventListener("blur",()=>finish(true,false));
+      if(choice)field.addEventListener("change",()=>finish(true,true));
+    }
+
     function editCell(r,c) {
       const table=current(), col=table?.columns[c], data=table?.rows[r]?.cells[c];if(!data||!col)return;
       selectCell(r,c,false,false);
@@ -554,7 +634,13 @@
       render();
     }
     function close() {if(dialog.open)dialog.close();resetFilters();active="";}
-    return {open,close,refresh:render};
+    function forExport() {
+      const table=current(),calc=calculate(table);
+      const columns=table.columns.map((col,i)=>i).filter(i=>!table.columns[i].hidden);
+      if(mode==="data")columns.sort((a,b)=>Number(table.columns[b].pinned)-Number(table.columns[a].pinned));
+      return {headers:columns.map(i=>table.columns[i].name),rows:matches(table,calc).map(r=>columns.map(c=>calc(r,c)))};
+    }
+    return {open,close,remove,refresh:render,forExport};
   }
 
 
@@ -660,5 +746,5 @@
     }
     return rows;
   }
-  window.NoteeBoxTables=Object.freeze({mount,readCSV,csv,calculate,writeXlsx,readXlsx});
+  window.NoteeBoxTables=Object.freeze({mount,create,readCSV,csv,calculate,writeXlsx,readXlsx});
 })();

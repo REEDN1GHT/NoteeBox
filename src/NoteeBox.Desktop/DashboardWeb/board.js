@@ -78,7 +78,7 @@
   const clipboardType = "application/x-noteebox-cards+json";
   const boardClipboard = window.NoteeBoxMenu.clipboard(clipboardType);
   let boardContextMenu;
-  const contentKeys = ["cards", "connections", "strokes", "frames", "groups", "lockedIds", "kanban", "diagrams", "layers", "code", "images", "docs", "slides", "tables", "charts", "widgets", "comments", "templates"];
+  const boardDocument = window.NoteeBoxBoardDocument;
   const coordinateLimit = 100000;
   const minZoom = .01;
   const maxZoom = 40;
@@ -402,6 +402,7 @@
     });
     let rightPress, suppressMenu = false;
     viewport.addEventListener("pointerdown", event => {
+      if(event.target.closest("dialog")) return;
       stopFlight();
       finishLayout();
       suppressMenu = false;
@@ -450,7 +451,14 @@
         if (pan?.pointerId === event.pointerId) { pan = undefined; viewport.classList.remove("is-panning"); }
       });
     viewport.addEventListener("wheel", event => {
-      if (!event.deltaY) return;
+      if (!event.deltaY || event.defaultPrevented || event.target.closest("dialog")) return;
+      if (ui.workspaces.panels.dragging) {event.preventDefault();return;}
+      if (!event.ctrlKey && !event.metaKey && event.target.closest(".bp-body")) {
+        for(let node=event.target;node && node!==viewport;node=node.parentElement){
+          if(node.matches("input,textarea,select") || (node.scrollHeight>node.clientHeight+1 &&
+            ["auto","scroll"].includes(getComputedStyle(node).overflowY))) return;
+        }
+      }
       event.preventDefault();
       if (pan || drawing || move || marqueeDrag || lassoDrag || ui.quick.active || viewport.inert) return;
       ui.quick.clear();
@@ -479,7 +487,7 @@
     host.addEventListener("cut", e=>{ if (canEditBoard() && !selectionLocked() && copySelection(e)) deleteSelected(false); });
     host.addEventListener("paste", pasteSelection);
     host.addEventListener("keydown", event => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.target.closest("dialog")) return;
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && (event.code === "KeyZ" || event.key.toLowerCase() === "z") && !textEntry(event.target)) {
         event.preventDefault();
         if (!event.repeat) undoBoard();
@@ -521,7 +529,7 @@
     sizeObserver.observe(viewport);
     ui = { find, stickyDialog, snapGuides, commentLayer, bulkDialog, frameDialog, geometryReadout, geometryDialog, geometryEdit, shapeType, shapeLibrary, chooseShape, handTool, redo, workspace, map, mapButton, lassoButton, lassoOverlay, showCatalog, showHelp, refreshMenu, contextual, emptyText, lockButton, layers, frameNav, framePicker, prevFrame, nextFrame, cardsLayer, elbow, elbowCheck, shapeButtons, undo, expandDock, pen, penMode, penTools, ink, width, undoInk, eraseSize, eraseIndicator, hit, inkLayer, edgeLabel, stateLabel, retry, add, addText, addFrameButton, framesLayer, marqueeBox, marqueeButton, selectionCount, groupButton, ungroupButton, arrange, arrangeHint, distributeOptions, selection, color, link, remove, zoomOut, scale, zoomIn, viewport, grid, layer, lines, empty, tip };
     ui.quick = buildQuickLinks(layer,ru);
-    ui.workspaces = window.NoteeBoxWorkspaces.mount(host,{canvas:workspace, viewport, controls, creation, lang:document.documentElement.lang,
+    ui.workspaces = window.NoteeBoxWorkspaces.mount(host,{canvas:workspace, viewport, layer, creation, lang:document.documentElement.lang,
       folderButton:(label,path)=>{
         const node=iconButton(label,path,()=>{},"board-button board-tool board-folder");
         node.removeAttribute("title");
@@ -533,7 +541,14 @@
       drawingModes:[...penMode.options].map(o=>[o.value,o.textContent]), showCatalog, showHelp, showView:()=>viewButton.click(), minimap:mapButton, searchBoard:()=>ui.find.search(), linkTool:link,
       getData:key=>state?.[key]??null, commit:commitWorkspace, getCards:()=>state?.cards??[], getGroups:()=>state?.groups??[],
       getSelection:()=>selectedIds, select:ids=>selectCards(new Set(ids)), getCanvas:visibleCanvas, insertTemplate, insertImage, insertSymbol, insertRows, getSelectionTemplate, bulk:bulkDialog, framePresets:frameDialog, getPoint:canvasCenter, cameraOptions:cameraSettings(), editTextStyle, editShapeStyle, editConnector,
-      retry:recover,retryText:strings.retry, leaveCanvas(){stopFlight();ui.quick.clear();ui.find.close();boardContextMenu?.close(false);stopMarquee(false);setLassoMode(false);setPencil(false);setHand(false);}
+      getZoom:()=>camera.zoom, fitBoard:()=>fitCards(),
+      revealPanel(p,inserted){
+        const zoom=inserted ? Math.max(.68,Math.min(1,camera.zoom)) : 1;
+        flyTo(fittedView(p.x,p.y,p.x+p.width,p.y+p.height,zoom),220);
+      },
+      panelLimit:()=>alert(ru?"Достигнут лимит таблиц или ячеек этой доски.":"Table or cell limit reached for this board."),
+      clearSelection(){if(selectedIds.size || linking){linking=undefined;selectCard();}},
+      preparePanel(){setMarqueeMode(false);stopFlight();ui.quick.clear();ui.find.close();boardContextMenu?.close(false);stopMarquee(false);setLassoMode(false);setPencil(false);setHand(false);}
     });
   }
 
@@ -667,7 +682,7 @@
   function drawMap() {
     if (!shown || ui.map.hidden || !state?.ready) return;
     if (!mapCache || mapCache.model !== state || mapCache.edit !== state.edit || mapCache.rev !== state.revision) {
-      const boxes = state.frames.map(f=>[f.x,f.y,f.x+f.width,f.y+f.height,"frame"]);
+      const boxes = [...state.frames,...state.panels].map(f=>[f.x,f.y,f.x+f.width,f.y+f.height,"frame"]);
       for (const c of state.cards) { if(isLayerHidden(c.id)) continue; const b=geo.bounds(c);boxes.push([b.x,b.y,b.right,b.bottom,"card"]); }
       for (const s of state.strokes) {
         const points = s.points;
@@ -785,6 +800,12 @@
   window.addEventListener("blur",()=>{spacePan=false;if(ui){finishCardMove(false);updateHand();ui.quick.clear();}});
   document.addEventListener("keyup", e=>{if(e.code==="Space"){spacePan=false;if(ui)updateHand();}});
   document.addEventListener("keydown", e=>{
+    if (ui?.workspaces?.panels.dragging) {
+      if(e.key==="Escape") ui.workspaces.panels.cancel();
+      e.preventDefault();
+      return;
+    }
+    const inPanel=Boolean(e.target.closest?.(".board-panel"));
     if (move) {
       if (e.key==="Escape") finishCardMove(false);
       if (e.key!=="Alt") e.preventDefault();
@@ -795,7 +816,7 @@
       e.preventDefault();
       return;
     }
-    if(shown && ui?.workspaces.isCanvas() && !e.defaultPrevented && !e.isComposing && (e.ctrlKey||e.metaKey) && !e.altKey
+    if(shown && ui && !inPanel && !e.defaultPrevented && !e.isComposing && (e.ctrlKey||e.metaKey) && !e.altKey
         && ["KeyB","KeyI","KeyU"].includes(e.code) && !document.querySelector("dialog[open]") && host.contains(e.target)
         && (!textEntry(e.target) || e.target.matches(".board-note-text"))){
       const card=state?.cards.find(c=>c.id===selected);
@@ -812,10 +833,10 @@
       if((code==="KeyZ"&&e.shiftKey)||code==="KeyY")return handle(()=>undoBoard(true));
       if(code==="KeyZ")return handle(undoBoard);
       if(code==="KeyS")return handle(()=>void save(state));
-      if(!ui.workspaces.isCanvas()) return;
       if(code==="Digit0"||code==="Numpad0")return handle(()=>zoomAt(1));
       if(code==="Equal"||code==="NumpadAdd")return handle(()=>zoomStep(1.2));
       if(code==="Minus"||code==="NumpadSubtract")return handle(()=>zoomStep(1/1.2));
+      if(inPanel) return;
       if(code==="KeyA")return handle(()=>{selectCards(new Set(state.cards.map(c=>c.id)));ui.viewport.focus();});
       if(code==="KeyD" && !e.shiftKey && selectedIds.size)return handle(duplicateSelection);
       if(code==="KeyG")return handle(e.shiftKey?ungroupSelection:groupSelection);
@@ -824,7 +845,14 @@
       if(code==="KeyF")return handle(ui.find.search);
       return;
     }
-    if(!ui.workspaces.isCanvas()) return;
+    if(inPanel) {
+      if(e.altKey && !ctrl && code==="Digit1")return handle(fitCards);
+      if(!ctrl && !e.altKey && code==="Escape")return handle(()=>ui.viewport.focus({preventScroll:true}));
+      if(code==="Space" && !e.target.closest("button,summary")){
+        e.preventDefault();spacePan=true;updateHand();
+      }
+      return;
+    }
     if(e.altKey&&!ctrl){
       if (selectedIds.size && arrowSteps[code]) {
         return handle(()=>{
@@ -858,7 +886,9 @@
   },true);
 
   function endpoint(model) { return `api/boards/${encodeURIComponent(model.id)}`; }
-  function fresh(id) { return { id, cards: [], connections: [], strokes: [], frames: [], groups: [], lockedIds: [], kanban: null, diagrams: null, layers: null, code: null, images: null, docs:null, slides:null, tables:null, charts:null, widgets:null, comments:null, templates:null, revision: 0, edit: 0, sent: 0, ready: false, undo: [], redo: [] }; }
+  function fresh(id) {
+    return {id,...boardDocument.read({}),revision:0,edit:0,sent:0,ready:false,undo:[],redo:[]};
+  }
 
   function show(id) {
     if (!ui) build();
@@ -914,20 +944,9 @@
       const response = await fetch(endpoint(model), { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
       const result = await response.json();
-      model.cards = result.cards;
-      model.connections = result.connections;
-      model.strokes = result.strokes ?? [];
-      model.frames = result.frames ?? [];
-      model.groups = result.groups ?? [];
-      model.lockedIds = result.lockedIds ?? [];
-      model.kanban = result.kanban ?? null;
-      model.diagrams = result.diagrams ?? null;
-      model.layers = result.layers ?? null;
-      model.code = result.code ?? null;
-      model.images = result.images ?? null;
-      for(const key of ["docs","slides","tables","charts","widgets","comments","templates"]) model[key]=result[key]??null;
+      Object.assign(model,boardDocument.read(result));
       model.revision = result.revision;
-      model.baseline = boardContent(model);
+      model.baseline = boardDocument.snapshot(model);
       model.undo = []; model.redo = [];
       model.textEdit = undefined;
       model.sent = model.edit;
@@ -944,15 +963,13 @@
     finally { model.loading = false; sync(model); }
   }
 
-  function boardContent(model) {
-    return JSON.stringify(Object.fromEntries(contentKeys.map(key => [key, model[key]])));
-  }
-
   function commitWorkspace(key, value, metadata) {
-    if (!canEditBoard() || state.error === "conflict" || !["kanban","diagrams","layers","code","images","docs","slides","tables","charts","widgets","comments","templates"].includes(key)) return false;
+    if (!canEditBoard() || state.error === "conflict" || !boardDocument.isWorkspace(key)) return false;
     if(key==="images" && state.cards.some(card=>card.imageId && !value?.items?.some(item=>item.id===card.imageId))) return false;
     const sticky = metadata?.sourceStickyId;
     if(sticky && (key!=="kanban" || !state.cards.some(c=>c.id===sticky && (!c.shape || c.shape==="sticky") && c.text.trim()) || isLayerHidden(sticky) || isLocked(sticky) || groupOf(sticky))) return false;
+    // Workspace and geometry changes belong to one revision and one undo step.
+    if(metadata?.panels && (key==="kanban" || key==="tables")) state.panels=metadata.panels;
     state[key] = value == null ? null : structuredClone(value);
     if(sticky) {
       removeCards(new Set([sticky]));
@@ -970,7 +987,7 @@
 
   function visibleCanvas() {
     if (!state) return {cards:[],connections:[],strokes:[],frames:[]};
-    return {name:state.name,cards:state.cards.filter(c=>!isLayerHidden(c.id)),connections:state.connections.filter(e=>!isLayerHidden(e.from)&&!isLayerHidden(e.to)),strokes:state.strokes,frames:state.frames,images:state.images};
+    return {name:state.name,cards:state.cards.filter(c=>!isLayerHidden(c.id)),connections:state.connections.filter(e=>!isLayerHidden(e.from)&&!isLayerHidden(e.to)),strokes:state.strokes,frames:state.frames,images:state.images,panels:ui.workspaces.panels.forExport()};
   }
 
   function canvasCenter(){
@@ -1072,18 +1089,12 @@
   }
 
   function undoBoard(redo = false) {
-    const source = redo === true ? state?.redo : state?.undo;
-    if (!canEditBoard() || !source?.length) return;
-    const dest = redo === true ? state.undo : state.redo;
-    dest.push(state.baseline);
-    state.baseline = source.pop();
-    state.textEdit = undefined;
-    Object.assign(state, JSON.parse(state.baseline));
+    if (!canEditBoard() || !boardDocument.step(state,redo===true)) return;
     linking = undefined;
     const ids = new Set(state.cards.map(card => card.id));
     selectCards(new Set([...selectedIds].filter(id => ids.has(id))));
     drawCards();
-    if(ui.workspaces.isCanvas()) ui.viewport.focus({preventScroll: true});
+    ui.viewport.focus({preventScroll: true});
     markDirty();
   }
 
@@ -1099,7 +1110,7 @@
   }
 
   function copySelection(event) {
-    if (!shown || !ui.workspaces.isCanvas() || !state?.ready || !selectedIds.size || textEntry(event.target) || !event.clipboardData
+    if (!shown || event.target.closest?.(".board-panel") || !state?.ready || !selectedIds.size || textEntry(event.target) || !event.clipboardData
         || !window.getSelection()?.isCollapsed) return false;
     const payload = selectionPayload();
     boardClipboard.copyNative(event.clipboardData, JSON.stringify(payload), payload.cards.map(c=>c.text).join("\n\n"));
@@ -1207,6 +1218,7 @@
 
   let copiedColor, copiedShapeStyle;
   function boardCommands(target,point) {
+    if(target.closest(".board-panel")) return null;
     if (!canEditBoard() || state.error || document.querySelector("dialog[open]")) return null;
     const card = target.closest("[data-card]"), frame = target.closest("[data-frame]");
     const actions = {};
@@ -1287,7 +1299,7 @@
   }
 
   function pasteSelection(event, placement) {
-    if (!canEditBoard() || !ui.workspaces.isCanvas() || state.cards.length >= cardLimit || textEntry(event.target) || !event.clipboardData) return;
+    if (!canEditBoard() || event.target.closest?.(".board-panel") || state.cards.length >= cardLimit || textEntry(event.target) || !event.clipboardData) return;
     const room = cardLimit - state.cards.length;
     const custom = event.clipboardData.getData(clipboardType);
     let incoming;
@@ -1323,10 +1335,12 @@
     event.preventDefault();
     const cx = placement?.x ?? (ui.viewport.clientWidth / 2 - camera.x) / camera.zoom;
     const cy = placement?.y ?? (ui.viewport.clientHeight / 2 - camera.y) / camera.zoom;
+    const offsetByAxis={};
     for (const [axis, endKey, center] of [["x", "right", cx], ["y", "bottom", cy]]) {
       const values = cards.map(card => card[axis]), min = Math.min(...values), max = Math.max(...values);
       const boxes=cards.map(geo.bounds), mid=(Math.min(...boxes.map(b=>b[axis]))+Math.max(...boxes.map(b=>b[endKey])))/2;
       const offset = Math.min(coordinateLimit - max, Math.max(-coordinateLimit - min, Math.round(center - mid + (placement ? 0 : 20))));
+      offsetByAxis[axis]=offset;
       for (const card of cards) card[axis] += offset;
     }
     if (Array.isArray(incoming?.connections)) {
@@ -1337,7 +1351,8 @@
         if (!from || !to || from === to || pairs.has(from + to)) continue;
         pairs.add(from + to);
         const directed = edge.directed === true;
-        state.connections.push({from, to, directed, elbow: directed && edge.elbow === true,
+        const style=window.NoteeBoxConnectorTools.copyStyle(edge.style,offsetByAxis);
+        state.connections.push({from, to, directed, elbow: directed && edge.elbow === true, style,
           label: typeof edge.label === "string" ? edge.label.slice(0, 80) : null});
       }
     }
@@ -1384,16 +1399,7 @@
   }
 
   function changed(textKey) {
-    const next = boardContent(state);
-    if (next === state.baseline) return;
-    state.redo.length = 0;
-    if (state.baseline && (!textKey || state.textEdit !== textKey)) {
-      state.undo.push(state.baseline);
-      while (state.undo.length > 24 || (state.undo.length > 1 && state.undo.reduce((n,item)=>n+item.length,0)>8_000_000)) state.undo.shift();
-    }
-    state.textEdit = textKey;
-    state.baseline = next;
-    markDirty();
+    if(boardDocument.record(state,textKey)) markDirty();
   }
 
   function markDirty() {
@@ -1416,7 +1422,7 @@
     model.saving = true;
     sync(model);
     try {
-      const body = JSON.stringify({ ...Object.fromEntries(contentKeys.map(key=>[key,model[key]])), geometryVersion: 1, workspaceVersion: 2, revision: model.revision });
+      const body = boardDocument.body(model);
       const response = await fetch(endpoint(model), {
         method: "PUT", headers: { "Content-Type": "application/json", "X-Notes-Request": "1" }, body,
       });
@@ -1476,14 +1482,14 @@
     ui.retry.textContent = model.error === "conflict" ? strings.reload : strings.retry;
     ui.stateLabel.textContent = model.error ? strings[model.error]
       : model.edit !== model.sent ? strings.saving : model.sent ? strings.saved : "";
-    ui.workspaces.refresh(model,ui.stateLabel.textContent,Boolean(model.error),ui.retry.textContent);
+    ui.workspaces.refresh(model);
     ui.stateLabel.dataset.state = model.error ? "error" : model.edit !== model.sent ? "saving" : model.sent ? "saved" : "";
     ui.viewport.setAttribute("aria-busy", String(Boolean(model.loading)));
     ui.viewport.inert = Boolean(model.loading);
     ui.color.disabled = !selected || isLocked(selected) || model.loading || model.cards.find(card => card.id === selected)?.shape === "text";
     ui.remove.disabled = !selected || isLocked(selected) || model.loading;
     ui.link.disabled = !selected || isLocked(selected) || model.cards.length < 2 || model.loading;
-    ui.empty.hidden = model.cards.length > 0 || model.strokes.length > 0 || model.frames.length > 0 || pencil || Boolean(model.error);
+    ui.empty.hidden = model.cards.length > 0 || model.strokes.length > 0 || model.frames.length > 0 || model.panels.length > 0 || pencil || Boolean(model.error);
     ui.emptyText.textContent = model.loading || !model.ready ? strings.loading : strings.empty;
   }
 
@@ -2347,54 +2353,12 @@
     if(selected===card.id){updateGeometryReadout(card);ui.quick.position(card);}
   }
 
+  let edges;
   function drawLines(newEdge,preview) {
-    const nodes = new Map(state.cards.map(card => [card.id, preview?.get(card.id) ?? card]));
-    const marker = svg("marker",{id:"board-edge-head",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:6,markerHeight:6,orient:"auto"});
-    marker.append(svg("path",{d:"M0 0 L10 5 L0 10 z",class:"board-arrowhead"}));
-    const defs = svg("defs"); defs.append(marker);
-    const paths = [defs];
-    for (const edge of state.connections) {
-      if(isLayerHidden(edge.from)||isLayerHidden(edge.to)) continue;
-      const from = nodes.get(edge.from), to = nodes.get(edge.to);
-      if (!from || !to) continue;
-      const route=geo.route(from,to,edge.elbow); if(!route)continue;
-      const {x1,y1,x2,y2,d,labelX,labelY}=route;
-      const style=edge.style, renderer=window.NoteeBoxConnectorTools;
-      const styledPath=style && renderer?.path(route,style);
-      const line=styledPath ? svg("path",{d:styledPath,class:"board-elbow-line"}) : d ? svg("path",{d,class:"board-elbow-line"}) : svg("line",{x1,y1,x2,y2});
-      if(style && renderer){
-        Object.assign(line.style,{stroke:style.color,strokeWidth:String(style.width),opacity:String(style.opacity),fill:"none",strokeDasharray:style.dash==="dash"?"7 5":style.dash==="dot"?"1 4":"none",strokeLinecap:"round"});
-        for(const [which,kind] of [["start",style.start],["end",style.end]]) if(kind!=="none"){
-          const headId="board-style-head-"+kind;
-          if(!Array.from(defs.children).some(c=>c.id===headId)){
-            const head=svg("marker",{id:headId,viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:6,markerHeight:6,orient:"auto-start-reverse"});
-            for(const spec of renderer.marker(kind))head.append(svg(spec.tag,spec.attrs)); defs.append(head);
-          }
-          line.setAttribute("marker-"+which,"url(#"+headId+")");
-        }
-      } else if (edge.directed) line.setAttribute("marker-end","url(#board-edge-head)");
-      paths.push(line);
-      if (edge === newEdge && !reducedMotion.matches) {
-        line.setAttribute("pathLength","1");
-        line.animate([{strokeDasharray:"1 1",strokeDashoffset:1},{strokeDasharray:"1 1",strokeDashoffset:0}],
-          {duration:230,easing:"cubic-bezier(.22,.8,.36,1)"});
-      }
-      let lx=labelX,ly=labelY;
-      if(styledPath){try{const p=line.getPointAtLength(line.getTotalLength()*style.labelPosition);if(Number.isFinite(p.x)&&Number.isFinite(p.y)){lx=p.x;ly=p.y;}}catch{}}
-      if(renderer && !isLocked(edge.from) && !isLocked(edge.to)){
-        const hit=(styledPath||d)?svg("path",{d:styledPath||d}):svg("line",{x1,y1,x2,y2});
-        hit.setAttribute("class","board-edge-interaction");hit.setAttribute("tabindex","0");hit.setAttribute("role","button");
-        hit.setAttribute("aria-label",edge.label || (document.documentElement.lang==="ru"?"Настроить соединение":"Edit connection"));
-        hit.addEventListener("dblclick",e=>{e.stopPropagation();ui.workspaces.openConnector(edge);});
-        hit.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.stopPropagation();e.preventDefault();ui.workspaces.openConnector(edge);}});
-        paths.push(hit);
-      }
-      if (edge.label) {
-        const label = svg("text",{x:lx,y:ly-6,class:"board-edge-label","text-anchor":"middle"});
-        label.textContent=edge.label; paths.push(label);
-      }
-    }
-    ui.lines.replaceChildren(...paths);
+    edges ??= window.NoteeBoxConnectorTools.createRenderer(ui.lines,{
+      svg, route:geo.route, isLocked, isLayerHidden, open:edge=>ui.workspaces.openConnector(edge)
+    });
+    edges(state.cards,state.connections,preview,reducedMotion.matches ? null : newEdge);
     if(state.comments)paintComments(preview);
   }
 
@@ -2923,7 +2887,7 @@
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
     function include(x,y) { left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y); }
     for (const c of state.cards) { if(isLayerHidden(c.id)) continue; const b=geo.bounds(c);include(b.x,b.y);include(b.right,b.bottom); }
-    for (const f of state.frames) { include(f.x,f.y);include(f.x+f.width,f.y+f.height); }
+    for (const f of [...state.frames,...state.panels]) { include(f.x,f.y);include(f.x+f.width,f.y+f.height); }
     for (const stroke of state.strokes) for (const p of stroke.points) {
       include(p.x-stroke.width/2,p.y-stroke.width/2);include(p.x+stroke.width/2,p.y+stroke.width/2);
     }

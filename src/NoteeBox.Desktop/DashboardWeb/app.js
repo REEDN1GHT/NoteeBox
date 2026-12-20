@@ -11,8 +11,6 @@ const translations = {
     updateChecking: "Checking…",
     updateCurrent: "You have the latest version.",
     updateError: "Could not check or verify the update. Try again later.",
-    updateReadOnly: "This build can only check for new versions. In-app installation requires an installed copy of NoteeBox with signed updates configured.",
-    updateNative: "Installation requires confirmation in the desktop app.",
     updateFound: "Version {0} is available.",
     updateOpened: "The updates window is open in NoteeBox.",
     source: "NoteeBox source code on GitHub",
@@ -66,8 +64,6 @@ const translations = {
     updateChecking: "Проверяем обновления…",
     updateCurrent: "Установлена последняя версия.",
     updateError: "Не удалось проверить обновление. Попробуйте позже.",
-    updateReadOnly: "В этой сборке доступна только проверка версий. Установка из приложения работает в установленной версии NoteeBox с настроенной подписью обновлений.",
-    updateNative: "Для установки потребуется подтверждение в приложении.",
     updateFound: "Доступна версия {0}.",
     updateOpened: "Окно обновлений открыто в NoteeBox.",
     source: "Исходный код NoteeBox на GitHub",
@@ -1149,7 +1145,6 @@ function renderUpdateStatus(status) {
   const message = updateMessage(status);
   byId("updates-dialog-status").textContent = message;
   byId("updates-status").textContent = status.state === "idle" ? "" : message;
-  byId("updates-mode").textContent = status.installationSupported ? t.updateNative : t.updateReadOnly;
   byId("updates-native").hidden = !status.installationSupported || status.state !== "available";
   byId("update-notice").hidden = status.state !== "available";
   byId("update-notice-text").textContent = status.state === "available" ? message : "";

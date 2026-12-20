@@ -14,7 +14,8 @@ const chrome = process.env.CHROME_PATH || (process.platform === "win32"
 const dir = await mkdtemp(join(tmpdir(), "NoteeBox-board-test-"));
 const card = (id,x) => ({id, x, y:0, text:id, color:"yellow"});
 let board = {name:"Test", revision:1, cards:[card("a",0),card("b",60),card("c",120)],
-  connections:[{from:"a",to:"b",directed:true}], strokes:[], groups:[],
+  connections:[{from:"a",to:"b",directed:true,style:{kind:"curve",color:"#3650bd",width:2,opacity:.8,dash:"dash",
+    start:"none",end:"solidArrow",bend:0,labelPosition:.5,points:[{x:20,y:-40}]}}], strokes:[], groups:[],
   frames:[{id:"f",title:"One",x:-25,y:-48,width:450,height:260},{id:"g",title:"Two",x:820,y:260,width:300,height:180}]};
 const boardId="00112233445566778899aabbccddeeff";
 let writes=0, updateChecks=0, savedView, viewWrites=0, child, exited, socket;
@@ -42,14 +43,14 @@ const server = createServer(async (req,res) => {
       : {state:updateChecks ? "available" : "idle", availableVersion:"9.8.7", installationSupported:false};
     res.end(JSON.stringify(data)); return;
   }
-  if (["/board.js", "/app.js", "/board.css", "/style.css", "/mark-light.svg", "/mark-dark.svg", "/board-geometry.css", "/board-geometry.js", "/board-menu.css", "/board-menu.js", "/board-navigation.css", "/board-navigation.js", "/board-backup.js","/board-kanban.js","/board-kanban.css","/board-diagrams.js","/board-diagrams.css","/board-task-views.js","/board-task-views.css","/board-layer-panel.js","/board-layer-panel.css","/board-export.js","/board-workspaces.js","/board-workspaces.css","/board-code-tools.js","/board-code-tools.css","/board-image-tools.js","/board-image-tools.css","/board-templates.js","/board-templates.css","/board-docs.js","/board-docs.css","/board-tables.js","/board-tables.css","/board-charts.js","/board-charts.css","/board-local-tools.js","/board-local-tools.css","/board-symbols.js","/board-symbols.css","/board-text-style.js","/board-text-style.css","/board-connector-tools.js","/board-connector-tools.css","/board-shape-style.js","/board-shape-style.css","/board-ink-recognition.js","/board-camera-tools.js","/board-camera-tools.css"].includes(path)) {
+  if (["/board.js", "/app.js", "/board.css", "/style.css", "/mark-light.svg", "/mark-dark.svg", "/board-geometry.css", "/board-geometry.js", "/board-menu.css", "/board-menu.js", "/board-navigation.css", "/board-navigation.js", "/board-backup.js","/board-kanban.js","/board-kanban.css","/board-diagrams.js","/board-diagrams.css","/board-task-views.js","/board-task-views.css","/board-layer-panel.js","/board-layer-panel.css","/board-export.js","/board-document.js","/board-panels.js","/board-panels.css","/board-workspaces.js","/board-workspaces.css","/board-code-tools.js","/board-code-tools.css","/board-image-tools.js","/board-image-tools.css","/board-templates.js","/board-templates.css","/board-docs.js","/board-docs.css","/board-tables.js","/board-tables.css","/board-charts.js","/board-charts.css","/board-local-tools.js","/board-local-tools.css","/board-symbols.js","/board-symbols.css","/board-text-style.js","/board-text-style.css","/board-connector-tools.js","/board-connector-tools.css","/board-shape-style.js","/board-shape-style.css","/board-ink-recognition.js","/board-camera-tools.js","/board-camera-tools.css"].includes(path)) {
     res.setHeader("content-type",path.endsWith("js")?"text/javascript":path.endsWith("svg")?"image/svg+xml":"text/css");
     try {res.end(await readFile(new URL(path.slice(1),root)));}catch{res.writeHead(404).end();} return;
   }
   res.setHeader("content-type","text/html; charset=utf-8");
   const html=await readFile(new URL("index.html",root),"utf8");
   res.end(html.replace('lang="en"','lang="ru" data-language="ru"')
-    .replaceAll("{{productName}}","NoteeBox").replaceAll("{{version}}","1.0.2"));
+    .replaceAll("{{productName}}","NoteeBox").replaceAll("{{version}}","1.0.3"));
 
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
@@ -205,6 +206,11 @@ try {
   await until(()=>updateChecks===1 && evaluate("q('.sidebar #update-notice-text').textContent.includes('9.8.7')"),"sidebar update status");
   await evaluate("q('.sidebar #updates-details').click()");
   assert.equal(await evaluate("q('#updates-dialog').open && q('#updates-native').hidden"),true);
+  assert.equal(await evaluate("!!q('#updates-mode')"),false);
+  await evaluate("renderUpdateStatus({state:'available', installationSupported:true, availableVersion:'9.8.7'})");
+  assert.equal(await evaluate("q('#updates-native').hidden"),false);
+  await evaluate("renderUpdateStatus({state:'current', installationSupported:true})");
+  assert.equal(await evaluate("q('#updates-native').hidden"),true);
   await evaluate("q('#updates-dialog').close()");
   const shots=process.env.NOTEEBOX_BOARD_SHOTS;
   if (shots) await mkdir(shots,{recursive:true});

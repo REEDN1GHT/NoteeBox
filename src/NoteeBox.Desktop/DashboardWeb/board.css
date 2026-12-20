@@ -165,7 +165,8 @@ input.board-color { width: min(185px, 100%); }
   position: absolute;
   inset: 0;
   min-width: 0;
-  overflow: hidden;
+  /* Focus inside a transformed panel must never scroll the camera container. */
+  overflow: clip;
   border-top: 1px solid var(--board-line);
   background: var(--board-well);
   overscroll-behavior: contain;

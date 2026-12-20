@@ -151,6 +151,8 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
         routes.MapGet("/board-layer-panel.js", () => Asset("board-layer-panel.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board-layer-panel.css", () => Asset("board-layer-panel.css", "text/css; charset=utf-8"));
         routes.MapGet("/board-export.js", () => Asset("board-export.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-document.js", () => Asset("board-document.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/board-panels.js", () => Asset("board-panels.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board-workspaces.js", () => Asset("board-workspaces.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board-camera-tools.js", () => Asset("board-camera-tools.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board-camera-tools.css", () => Asset("board-camera-tools.css", "text/css; charset=utf-8"));
@@ -177,6 +179,7 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
         routes.MapGet("/board-tables.css", () => Asset("board-tables.css", "text/css; charset=utf-8"));
         routes.MapGet("/board-charts.js", () => Asset("board-charts.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board-charts.css", () => Asset("board-charts.css", "text/css; charset=utf-8"));
+        routes.MapGet("/board-panels.css", () => Asset("board-panels.css", "text/css; charset=utf-8"));
         routes.MapGet("/board-workspaces.css", () => Asset("board-workspaces.css", "text/css; charset=utf-8"));
         routes.MapGet("/app.js", () => Asset("app.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board.css", () => Asset("board.css", "text/css; charset=utf-8"));

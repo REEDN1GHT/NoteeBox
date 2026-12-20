@@ -81,6 +81,54 @@
     }
   }
 
+  // Export a bounded, inert projection. Editors provide filtered values, never live HTML.
+  function drawPanel(content,panel) {
+    const {x,y,width,height}=panel;
+    const group=svg("g",{transform:"translate("+x+" "+y+")"});
+    const rect=(x,y,width,height,fill="#fff",rx=0)=>group.append(svg("rect",{x,y,width,height,fill,rx,stroke:"#dae1ec"}));
+    const label=(value,x,y,width,weight=400)=>addText(group,value,{x:x+8,y:y+6,width:width-16,height:18,fontSize:13,weight});
+    const rows=(entries,limit)=>entries.length<=limit ? entries : [...entries.slice(0,limit-1),null];
+    rect(0,0,width,height,"#f7f9fc",12);
+    label(panel.title,6,6,width-12,700);
+    const inner=width-24, capacity=Math.floor((height-84)/34);
+    if(panel.kind==="kanban") {
+      const colWidth=inner/panel.columns.length;
+      panel.columns.forEach((column,i)=>{
+        const x=12+i*colWidth;
+        rect(x,44,colWidth-4,32,"#e7edf9",5);
+        label(column.name,x,44,colWidth-4,650);
+        rows(column.cards,capacity).forEach((value,row)=>{
+          const y=80+34*row;
+          rect(x,y,colWidth-4,31,"#fff",5);
+          label(value??"+"+(column.cards.length-row),x,y,colWidth-4);
+        });
+      });
+    }else if(panel.kind==="timeline") {
+      const {start,end}=panel,split=Math.round(inner*.4),track=inner-split;
+      const date=day=>new Date(day*86400000).toISOString().slice(0,10);
+      label(date(start)+" – "+date(end-1),12+split,44,track,650);
+      const tasks=panel.rows.filter(c=>!c.dates || (c.dates[0]<end && c.dates[1]>=start));
+      rows(tasks,capacity).forEach((task,i)=>{
+        const y=80+i*34;
+        rect(12,y,inner,34);
+        label(task?.name??"+"+(tasks.length-i),12,y,split);
+        if(!task?.dates)return;
+        const left=Math.max(0,(task.dates[0]-start)/(end-start));
+        const right=Math.min(1,(task.dates[1]+1-start)/(end-start));
+        rect(12+split+left*track,y+7,Math.max(1,(right-left)*track),20,"#5376de",5);
+      });
+    }else {
+      const w=inner/panel.headers.length;
+      const draw=(values,y,heading)=>values.forEach((value,c)=>{
+        rect(12+c*w,y,w,34,heading?"#e7edf9":"#fff");
+        label(value,12+c*w,y,w,heading?650:400);
+      });
+      draw(panel.headers,44,true);
+      rows(panel.rows,capacity).forEach((row,i)=>draw(row??["+"+(panel.rows.length-i)],78+i*34,false));
+    }
+    content.append(group);
+  }
+
   function makeBoardSvg(snapshot, {scope = "all", selectedIds = [], frameId, transparent = false} = {}) {
     const geo = window.NoteeBoxGeometry;
     if (!geo || !snapshot || typeof snapshot !== "object") throw fail("EXPORT_FAILED");
@@ -89,6 +137,7 @@
     const cards = list(snapshot.cards).filter(card => point(card) && (!selected || selected.has(card.id)));
     const frames = selected ? [] : list(snapshot.frames).filter(f => point(f) && finite(f.width) && f.width>0 && finite(f.height) && f.height>0);
     const strokes = selected ? [] : list(snapshot.strokes).filter(s => s && list(s.points).length && s.points.every(point));
+    const panels=selected ? [] : list(snapshot.panels).filter(p=>point(p) && finite(p.width) && finite(p.height) && p.width>=480 && p.height>=300);
     const crop = scope === "frame" ? frames.find(frame=>frame.id===frameId) : null;
     if (scope === "frame" && !crop) throw fail("INVALID_FRAME");
     if (selected && !cards.length) throw fail("EMPTY_SELECTION");
@@ -106,7 +155,7 @@
 
     if (crop) include(crop.x,crop.y,crop.x+crop.width,crop.y+crop.height);
     else {
-      for (const f of frames) include(f.x,f.y,f.x+f.width,f.y+f.height);
+      for (const f of [...frames,...panels]) include(f.x,f.y,f.x+f.width,f.y+f.height);
       for (const card of cards) {
         const b=geo.bounds(card); include(b.x,b.y,b.right,b.bottom);
       }
@@ -168,6 +217,7 @@
       if (!crop || (r.labelY-10>=top && r.labelY-10<bottom))
         addText(content,edge.label,{x:r.labelX,y:r.labelY-22,width:labelWidth,height:17,fontSize:12,align:"middle",weight:650});
     }
+    for(const panel of panels) drawPanel(content,panel);
     for (const [idx,card] of cards.entries()) {
       if (crop) {
         const b=geo.bounds(card);

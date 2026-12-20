@@ -64,11 +64,15 @@
     const s=make("select"); s.setAttribute("aria-label",label);
     for(const [key,name] of opts){const o=make("option",name);o.value=key;s.append(o);} s.value=val;return s;
   }
-  function mount(host,{getData,commit,lang}) {
+  function initialModel(lang) {
+    const names=display[lang==="ru"?"ru":"en"].names;
+    return {columns:names.map((name,i)=>({id:["todo","doing","done"][i],name,color:["slate","blue","green"][i],wip:0,done:i===2})),cards:[]};
+  }
+  function mount(host,{getData,commit,lang,embedded=false}) {
     const language = String(lang || document.documentElement.lang || "en").startsWith("ru") ? "ru" : "en", t=text[language], d=display[language];
     const formatDate=new Intl.DateTimeFormat(language,{dateStyle:"medium",timeZone:"UTC"});
     const dateText=date=>date ? formatDate.format(new Date(date+"T00:00:00Z")) : "—";
-    const defaults={columns:d.names.map((name,i)=>({id:["todo","doing","done"][i],name,color:["slate","blue","green"][i],wip:0,done:i===2})),cards:[]};
+    const defaults=initialModel(language);
     let raw=getData(), archive=false, order="manual", by="all", priority="", query="", detailed=false, dragging=null, destroyed=false;
     const model=()=>getData() || defaults;
     const shell=make("section",null,"kb-shell"), toolbar=make("header",null,"kb-toolbar"), filters=make("div",null,"kb-filters");
@@ -136,9 +140,10 @@
     function render(key) {
       if(destroyed||host.hidden)return;
       const m=model(), cards=filtered(m);
-      const previous = document.activeElement?.dataset.kfocus;
+      const previous = host.contains(document.activeElement) && document.activeElement?.dataset.kfocus;
       count.textContent=String(m.cards.filter(c=>!c.archived).length);
       count.setAttribute("aria-label",t.total+": "+count.textContent);
+      if(embedded) titleGroup.setAttribute("aria-label",count.getAttribute("aria-label"));
       archiveBtn.setAttribute("aria-pressed",String(archive)); detailBtn.setAttribute("aria-pressed",String(detailed));
       detailBtn.querySelector("span").textContent=detailed?t.compact:t.detailed;
       newCol.disabled=m.columns.length>=limits.columns;newTask.disabled=m.cards.length>=limits.cards||!m.columns.length;
@@ -182,7 +187,7 @@
         const label=make("span",col.name,"kb-column-name"); const num=make("span",String(archive?shown:n)+(col.wip&&!archive?" / "+col.wip:""),"kb-badge");
         if(col.wip&&n>col.wip&&!archive) {num.classList.add("kb-over");num.title=t.over;num.setAttribute("aria-label",num.textContent+", "+t.over);}
         colEl.append(make("span",null,"kb-dot"),label,num,
-          button(t.add,()=>editTask(undefined,col.id),{icon:"add",iconOnly:true,key:"add-"+col.id}),
+          button(t.add,()=>embedded ? quickTask(col.id) : editTask(undefined,col.id),{icon:"add",iconOnly:true,key:"add-"+col.id}),
           button(t.editCol+": "+col.name,()=>editColumn(col.id),{icon:"options",iconOnly:true,key:"col-"+col.id}));
         colEl.querySelector("[data-kfocus^=add-]").disabled=archive||m.cards.length>=limits.cards;
         heading.append(colEl);
@@ -197,7 +202,10 @@
           const list=make("div",null,"kb-column-body");list.dataset.column=col.id;
           const matches=items.filter(c=>c.columnId===col.id);
           for(const card of matches) list.append(taskCard(card));
-          if(!matches.length) list.append(make("p",t.empty,"kb-column-empty"));
+          if(embedded && !archive && by==="all" && m.cards.length<limits.cards) {
+            const add=button(t.add,()=>quickTask(col.id),{icon:"add",cls:"kb-quick-add"});
+            list.append(add);
+          }else if(!matches.length) list.append(make("p",t.empty,"kb-column-empty"));
           if(!archive) {
             list.addEventListener("dragover",e=>{if(!dragging)return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";list.classList.add("kb-drop");});
             list.addEventListener("dragleave",e=>{if(!e.relatedTarget || !list.contains(e.relatedTarget))list.classList.remove("kb-drop");});
@@ -214,8 +222,56 @@
       }
       content.append(grid);
     }
+    function quickTask(columnId,card) {
+      const list=[...content.querySelectorAll(".kb-column-body")].find(el=>el.dataset.column===columnId);
+      if(!list || by!=="all" || archive) return editTask(card?.id,columnId);
+      const source=card ? [...list.querySelectorAll(".kb-card")].find(el=>el.dataset.task===card.id) : list.querySelector(".kb-quick-add");
+      if(!source) return;
+      const title=input(card?.title??"",limits.title);
+      title.placeholder=t.title;
+      title.classList.add("kb-quick-title");
+      title.setAttribute("aria-label",t.title);
+      source.hidden=true;
+      source.before(title);
+      title.focus({preventScroll:true});
+      title.select();
+      title.scrollIntoView({block:"nearest",inline:"nearest"});
+      let done=false;
+      function finish(submit,focus) {
+        if(done || !title.isConnected) return;
+        done=true;
+        const name=title.value.trim();
+        if(submit && name && name!==card?.title) {
+          const next=structuredClone(model()), token=card?.id??id();
+          if(card) {
+            const task=next.cards.find(c=>c.id===card.id);
+            if(!task) return render();
+            task.title=name;
+          }else {
+            if(next.cards.length>=limits.cards) return render();
+            next.cards.push({id:token,columnId,title:name,description:"",priority:"none",assignee:"",author:"",
+              createdAt:new Date().toISOString().slice(0,10),start:null,due:null,tags:[],points:null,
+              archived:false,checklist:[],dependencies:[],lane:""});
+          }
+          if(!save(next,focus?"task-"+token:null)) done=false;
+        }else {
+          title.remove();
+          source.hidden=false;
+          if(focus)source.focus({preventScroll:true});
+        }
+      }
+      title.addEventListener("keydown",e=>{
+        if(e.isComposing || !["Escape","Enter"].includes(e.key))return;
+        e.preventDefault();
+        finish(e.key==="Enter",true);
+      });
+      title.addEventListener("blur",()=>finish(true,false));
+    }
     function taskCard(c) {
       const b=make("button",null,"kb-card"); b.type="button";b.dataset.task=c.id;b.dataset.kfocus="task-"+c.id;b.dataset.priority=c.priority;
+      if(embedded) b.addEventListener("keydown",event=>{
+        if(event.key==="F2"){event.preventDefault();quickTask(c.columnId,c);}
+      });
       b.draggable=!archive;b.addEventListener("click",()=>editTask(c.id));
       b.addEventListener("dragstart",e=>{dragging=c.id;if(e.dataTransfer){e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",c.title);}});
       b.addEventListener("dragend",()=>{dragging=null;for(const x of content.querySelectorAll(".kb-drop"))x.classList.remove("kb-drop");});
@@ -432,7 +488,11 @@
       content.scrollTop=0;content.scrollLeft=0;render();
     }
     render();
-    return {refresh,reset,createFromSticky,openTask(id){return editTask(id);},destroy(){destroyed=true;shell.remove();host.classList.remove("kb-host");}};
+    function forExport() {
+      const data=model(),cards=filtered(data);
+      return {columns:data.columns.map(col=>({name:col.name,cards:cards.filter(c=>c.columnId===col.id).map(c=>c.title)}))};
+    }
+    return {refresh,reset,forExport,newTask:()=>editTask(),createFromSticky,openTask(id){return editTask(id);},destroy(){destroyed=true;shell.remove();host.classList.remove("kb-host");}};
   }
-  window.NoteeBoxKanban=Object.freeze({mount});
+  window.NoteeBoxKanban=Object.freeze({mount,initialModel});
 })();

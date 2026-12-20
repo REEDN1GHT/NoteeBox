@@ -6,11 +6,19 @@ Run `NoteeBox-Setup-win-x64.exe` to install for the current Windows user or extr
 
 Desktop notes and reminders with a radial menu at the pointer. Press **Ctrl+Alt+N** and choose **Add space** to create your first space. Pick a space to write a note. Open **Calendar** from the ring or tray to see the same notes in the browser. The calendar server listens on the loopback address while the application is open.
 
+To upgrade from 1.0.2 or earlier, run the [installer](https://github.com/REEDN1GHT/NoteeBox/releases/latest/download/NoteeBox-Setup-win-x64.exe) once. Installed versions starting with 1.0.3 verify signed updates and offer to download the next release. Installation requires confirmation. Portable users can download the latest ZIP.
+
+[Code signing policy](docs/CODE-SIGNING.md) · [Privacy](docs/CODE-SIGNING.md#privacy)
+
 ![Local calendar and reminders](docs/images/calendar.png)
 
 Open **Boards** in the web sidebar and choose **New board**. Give the board a name and optionally select a calendar date. Use the pencil beside the title to rename the board, change or remove its date, or delete it. You can also create a board from the calendar. Multiple boards can share a date.
 
 Hover over a tool on the left to open its menu. Items with arrows reveal submenus. For example, hover over **+**, then **Planning**, and choose **Kanban**. On a touchscreen, tap to open each menu.
+
+Kanban, the task table and Gantt share a task list on the canvas. Click **+** in a column, type a task and press **Enter**. Drag a card to another column to change its status. Closing a view keeps the tasks.
+
+Use **+ → Tables → New table** to add independent grids. Double-click a cell to edit it. **Tab** moves to the next cell and **Esc** cancels the edit. Drag each object by its header and resize it from the bottom right corner.
 
 Double-click empty space to add a sticky note. The app saves boards automatically. Select a sticky note or shape and hover over a blue dot to preview a connected card. Click the dot to create it or drag the dot to an existing object to connect it. Press **Ctrl+Z** to undo.
 

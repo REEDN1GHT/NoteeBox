@@ -16,56 +16,38 @@
   function mount(host, options) {
     const t=text[options.lang==="ru"?"ru":"en"];
     const ru=options.lang==="ru", tr=(en,ruText)=>ru?ruText:en;
-    const {canvas,viewport,controls,creation}=options;
-    const taskHost=element("div","local-board-tasks"), auxiliary=element("div","local-board-aux");
-    const viewStatus=element("div","local-board-view-status");
-    const stateLabel=element("span");stateLabel.setAttribute("role","status");
-    const retry=button(options.retryText,options.retry);retry.hidden=true;
-    viewStatus.append(stateLabel,retry);
-    const modes=["canvas","kanban","table","timeline","tables"];
-    const tabButtons = Object.fromEntries(modes.map(name=>{
-      const b=button(t[name],()=>switchView(name)); b.dataset.localBoardView=name; return [name,b];
+    const {canvas,viewport,creation}=options;
+    const auxiliary=element("div","local-board-aux");
+    const panels=window.NoteeBoxPanels.mount(options,t);
+    let available=false;
+    const panelButtons=Object.fromEntries(["canvas","kanban","table","timeline","tables"].map(kind=>{
+      const label=kind==="canvas"?tr("Fit board","Показать всю доску"):kind==="tables"?tr("New table","Новая таблица"):t[kind];
+      const b=button(label,()=>{if(available) kind==="canvas"?options.fitBoard():panels.open(kind);});
+      b.dataset.localBoardView=kind;
+      return [kind,b];
     }));
     const launch=button(t.diagrams,()=>diagrams?.open());
     launch.dataset.localBoardAction="diagrams";
     const layer=button(t.layers,()=>layers?.open());layer.dataset.localBoardAction="layers";
     const exportButton=button(t.export,showExport);exportButton.dataset.localBoardAction="export";
-    canvas.append(taskHost,viewStatus,auxiliary);
-    const panels={}, mounts={};
-    for (const mode of modes.slice(1)) {
-      const area=element("section","local-board-task-panel");
-      area.id="local-board-panel-"+mode;
-      area.setAttribute("aria-label",t[mode]);area.hidden=true;area.tabIndex=-1;
-      tabButtons[mode].setAttribute("aria-controls",area.id);
-      taskHost.append(area);panels[mode]=area;
-    }
-    options.canvas.id="local-board-canvas";
-    tabButtons.canvas.setAttribute("aria-controls",options.canvas.id);
-    let active="canvas", available=false;
+    canvas.append(auxiliary);
     const common=(key)=>({lang:options.lang,getData:()=>options.getData(key),commit:(value,metadata)=>options.commit(key,value,metadata)});
-    function attach(mode) {
-      if (mounts[mode] || !panels[mode]) return;
-      const cfg={...common("kanban"),mode,openKanban:()=>switchView("kanban")};
-      if(mode==="tables"){mounts[mode]=window.NoteeBoxTables?.mount(panels[mode],{...common("tables"),
-        insert(payload){switchView("canvas");const ok=options.insertRows(payload);if(!ok)switchView("tables");return ok;},insertKinds:["sticky"]});return;}
-      mounts[mode]=mode==="kanban" ? window.NoteeBoxKanban?.mount(panels[mode],cfg) : window.NoteeBoxTaskViews?.mount(panels[mode],cfg);
-    }
     const diagrams=window.NoteeBoxDiagrams?.mount(auxiliary,common("diagrams"));
     const layers=window.NoteeBoxLayers?.mount(auxiliary,{...common("layers"),getCards:options.getCards,getSelection:options.getSelection,getGroups:options.getGroups,select:options.select});
     const extra=[];
-    function register(key,api, canvasOnly=false) {
+    function register(key,api) {
       if(!api)return;
       const item=button(t[key],()=>api.open());
-      item.dataset.localBoardAction=key; extra.push({key,item,api,canvasOnly});
+      item.dataset.localBoardAction=key; extra.push({key,item,api});
     }
     const camera=window.NoteeBoxCameraTools?.mount(auxiliary,{lang:options.lang,...options.cameraOptions});
-    if(camera){register("gridOptions",{open:()=>camera.open("grid"),close:()=>camera.close()},true);
-      register("bookmarks",{open:()=>camera.open("camera"),close:()=>camera.close()},true);}
-    register("bulk",options.bulk,true);register("framePresets",options.framePresets,true);
+    if(camera){register("gridOptions",{open:()=>camera.open("grid"),close:()=>camera.close()});
+      register("bookmarks",{open:()=>camera.open("camera"),close:()=>camera.close()});}
+    register("bulk",options.bulk);register("framePresets",options.framePresets);
     register("templates",window.NoteeBoxTemplates?.mount(auxiliary,{lang:options.lang,insert:options.insertTemplate,getSelectionTemplate:options.getSelectionTemplate,
       getCustom:()=>options.getData("templates")??[],setCustom:next=>options.commit("templates",next)}),true);
     register("code",window.NoteeBoxCodeTools?.mount(auxiliary,common("code")));
-    register("images",window.NoteeBoxImageTools?.mount(auxiliary,{...common("images"),insert:options.insertImage}),true);
+    register("images",window.NoteeBoxImageTools?.mount(auxiliary,{...common("images"),insert:options.insertImage}));
     register("docs",window.NoteeBoxDocs?.mount(auxiliary,{...common("docs"),mode:"docs"}));
     register("slides",window.NoteeBoxDocs?.mount(auxiliary,{...common("slides"),mode:"slides"}));
     register("charts",window.NoteeBoxCharts?.mount(auxiliary,{...common("charts"),getTables:()=>
@@ -73,30 +55,14 @@
         rows:t.rows.map(r=>r.cells.map(c=>c.value))}))}));
     register("widgets",window.NoteeBoxLocalTools?.mount(auxiliary,{...common("widgets"),mode:"widgets"}));
     register("comments",window.NoteeBoxLocalTools?.mount(auxiliary,{...common("comments"),mode:"comments",getSelection:options.getSelection,getCards:options.getCards,getPoint:options.getPoint}));
-    register("symbols",window.NoteeBoxSymbols?.mount(auxiliary,{lang:options.lang,insert:options.insertSymbol}),true);
+    register("symbols",window.NoteeBoxSymbols?.mount(auxiliary,{lang:options.lang,insert:options.insertSymbol}));
     const textStyle=window.NoteeBoxTextStyle?.mount(auxiliary,{lang:options.lang,commit:options.editTextStyle});
     const shapeStyle=window.NoteeBoxShapeStyle?.mount(auxiliary,{lang:options.lang,commit:options.editShapeStyle});
     const connector=window.NoteeBoxConnectorTools?.mount(auxiliary,{lang:options.lang,commit:options.editConnector});
     launch.hidden=!diagrams;layer.hidden=!layers;exportButton.hidden=!window.NoteeBoxExport;
-    if(!window.NoteeBoxKanban)tabButtons.kanban.hidden=true;
-    if(!window.NoteeBoxTables)tabButtons.tables.hidden=true;
-    if(!window.NoteeBoxTaskViews)tabButtons.table.hidden=tabButtons.timeline.hidden=true;
-    function switchView(mode) {
-      if (!modes.includes(mode) || (mode!=="canvas" && !available)) return;
-      active=mode;
-      if(mode!=="canvas") options.leaveCanvas();
-      closeTools();
-      viewport.hidden=controls.hidden=mode!=="canvas"; taskHost.hidden=mode==="canvas";
-      canvas.classList.toggle("showing-tool-view",mode!=="canvas");
-      viewStatus.hidden=mode==="canvas";
-
-      for (const key of modes) {
-        tabButtons[key].setAttribute("aria-current",String(mode===key));
-        if(panels[key])panels[key].hidden=key!==mode;
-      }
-      attach(mode);
-      mounts[mode]?.refresh();
-    }
+    if(!window.NoteeBoxKanban)panelButtons.kanban.hidden=true;
+    if(!window.NoteeBoxTables)panelButtons.tables.hidden=true;
+    if(!window.NoteeBoxTaskViews)panelButtons.table.hidden=panelButtons.timeline.hidden=true;
     const dialog=element("dialog","board-modal local-export");
     const form=element("form","local-export-form");
     const header=element("h2","",t.export);header.id="local-export-title";dialog.setAttribute("aria-labelledby",header.id);
@@ -138,7 +104,6 @@
     function openAux(key) {
       const tool=extra.find(row=>row.key===key);
       if(!tool) return;
-      if(tool.canvasOnly && active!=="canvas") switchView("canvas");
       tool.api.open();
     }
     function buildFolders() {
@@ -189,27 +154,27 @@
         exit=popup.animate([{opacity:1},{opacity:0,translate:"-4px 0"}],{duration:100,easing:"ease-in"});
         exit.onfinish=done;
       }
-      const proxy=(source,toCanvas=false)=>({source,toCanvas});
-      const ext=key=>{const row=extra.find(row=>row.key===key);return row?proxy(row.item,row.canvasOnly):null;};
+      const proxy=source=>({source});
+      const ext=key=>{const row=extra.find(row=>row.key===key);return row?proxy(row.item):null;};
       const act=(label,fn)=>({label,fn});
       const nested=(label,rows)=>({label,rows});
-      const drawing=options.drawingModes.map(([kind,label])=>act(label,()=>{if(active!=="canvas") switchView("canvas"); options.drawing(kind);}));
+      const drawing=options.drawingModes.map(([kind,label])=>act(label,()=>{options.drawing(kind);}));
       const entries=[
-        ["select",tr("Cursor and selection","Курсор и выделение"),"M4 3l15 9-7 1-3 7z",options.selectTools.map(b=>proxy(b,true))],
-        ["sticky",tr("Sticky notes","Стикеры"),"M5 4h14v11l-5 5H5zm9 16v-5h5",[proxy(options.stickyTool,true),ext("bulk"),ext("templates")]],
-        ["text",tr("Text and documents","Текст и документы"),"M4 7V5h16v2M12 5v14m-4 0h8",[proxy(options.textTool,true),ext("docs"),ext("slides"),ext("code")]],
+        ["select",tr("Cursor and selection","Курсор и выделение"),"M4 3l15 9-7 1-3 7z",options.selectTools.map(b=>proxy(b))],
+        ["sticky",tr("Sticky notes","Стикеры"),"M5 4h14v11l-5 5H5zm9 16v-5h5",[proxy(options.stickyTool),ext("bulk"),ext("templates")]],
+        ["text",tr("Text and documents","Текст и документы"),"M4 7V5h16v2M12 5v14m-4 0h8",[proxy(options.textTool),ext("docs"),ext("slides"),ext("code")]],
         ["shapes",tr("Shapes and diagrams","Фигуры и диаграммы"),"M3 4h7v7H3zm11 15 4-7 4 7z M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6",[
-          proxy(options.shapeTools[0],true),nested(tr("Basic shapes","Базовые фигуры"),options.shapeTools.slice(1).map(b=>proxy(b,true))),proxy(launch),proxy(options.linkTool,true),ext("symbols")]],
+          proxy(options.shapeTools[0]),nested(tr("Basic shapes","Базовые фигуры"),options.shapeTools.slice(1).map(b=>proxy(b))),proxy(launch),proxy(options.linkTool),ext("symbols")]],
         ["draw",tr("Drawing","Рисование"),"m4 17 10-10 3 3L7 20H4zm9-9 3 3m-5 9h9",drawing],
-        ["frames",tr("Frames","Фреймы"),"M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",[proxy(options.frameTool,true),ext("framePresets"),proxy(exportButton,true)]],
+        ["frames",tr("Frames","Фреймы"),"M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",[proxy(options.frameTool),ext("framePresets"),proxy(exportButton)]],
         ["content",tr("Insert and plan","Вставка и планирование"),"M5 12h14m-7-7v14",[
-          nested(t.tables,[proxy(tabButtons.tables),proxy(tabButtons.table),ext("charts")]),
-          nested(tr("Planning","Планирование"),[proxy(tabButtons.kanban),proxy(tabButtons.timeline),ext("templates")]),
-          ext("images"),ext("widgets"),ext("comments"),act(tr("Tool search","Поиск инструментов"),()=>{if(active!=="canvas")switchView("canvas");options.showCatalog();})]],
+          nested(t.tables,[proxy(panelButtons.tables),proxy(panelButtons.table),ext("charts")]),
+          nested(tr("Planning","Планирование"),[proxy(panelButtons.kanban),proxy(panelButtons.timeline),ext("templates")]),
+          ext("images"),ext("widgets"),ext("comments"),act(tr("Tool search","Поиск инструментов"),()=>{options.showCatalog();})]],
         ["board",tr("Board and navigation","Доска и навигация"),"M4 5h16v14H4zm5 0v14",[
-          proxy(tabButtons.canvas),proxy(layer,true),ext("gridOptions"),ext("bookmarks"),proxy(options.minimap,true),
-          act(tr("Search board","Поиск по доске"),()=>{if(active!=="canvas")switchView("canvas");options.searchBoard();}),
-          act(tr("View options","Настройки вида"),()=>{if(active!=="canvas") switchView("canvas");options.showView();}),act(tr("Keyboard shortcuts","Горячие клавиши"),options.showHelp)]]
+          proxy(panelButtons.canvas),proxy(layer),ext("gridOptions"),ext("bookmarks"),proxy(options.minimap),
+          act(tr("Search board","Поиск по доске"),()=>{options.searchBoard();}),
+          act(tr("View options","Настройки вида"),()=>{options.showView();}),act(tr("Keyboard shortcuts","Горячие клавиши"),options.showHelp)]]
       ];
       function close(refocus=false) {
         clearTimeout(pending);
@@ -243,10 +208,9 @@
               openBranch(row,item); return;
             }
             close(true);
-            if(row.toCanvas && active!=="canvas")switchView("canvas");
             if(row.source)row.source.click();else row.fn();
             if(dock.contains(document.activeElement)){
-              (active==="canvas"?viewport:panels[active]).focus({preventScroll:true});
+              viewport.focus({preventScroll:true});
             }
             options.collapse();
           });
@@ -365,38 +329,29 @@
     }
     const menus=buildFolders();
     function closeTools(refocus=false){menus.close(refocus);}
-    switchView("canvas");
     return {
-      closeTools, toolsOpen:menus.open,
-      isCanvas:()=>active==="canvas",
-      openTask(id){switchView("kanban");mounts.kanban?.openTask(id);},
-      newTask(){switchView("kanban");panels.kanban?.querySelector("[data-kfocus=new-task]")?.click();},
+      closeTools, toolsOpen:menus.open, panels,
+      openTask(id){panels.open("kanban")?.api.openTask(id);},
+      newTask(){panels.open("kanban")?.api.newTask();},
       openTool:key=>openAux(key),
       openTextStyle:card=>textStyle?.open(card),
       openShapeStyle:card=>shapeStyle?.open(card),
       openConnector:edge=>connector?.open(edge),
       createFromSticky(sticky) {
-        attach("kanban");
-        if(!available || !mounts.kanban?.createFromSticky) return false;
-        switchView("kanban");
-        return mounts.kanban.createFromSticky(sticky);
+        return available && Boolean(panels.open("kanban")?.api.createFromSticky(sticky));
       },
-      refresh(model,status,error,retryText) {
+      refresh(model) {
         available=Boolean(model?.ready && !model.loading);
-      menus.state();
-        for(const button of [tabButtons.kanban,tabButtons.table,tabButtons.timeline,tabButtons.tables,launch,layer,exportButton])button.disabled=!available;
+        menus.state();
+        for(const button of [panelButtons.kanban,panelButtons.table,panelButtons.timeline,panelButtons.tables,launch,layer,exportButton])button.disabled=!available;
         for(const {item} of extra)item.disabled=!available;
-        stateLabel.textContent=status;
-        retry.hidden=!error;if(retryText)retry.textContent=retryText;
-        if(active!=="canvas") mounts[active]?.refresh();
+        if(available) panels.refresh(model);
         layers?.refresh();
       },
       reset(){
         if(dialog.open)dialog.close();
         diagrams?.close();layers?.close();closeTools();for(const {api} of extra)api.close({force:true});textStyle?.close();shapeStyle?.close();connector?.close();
-        mounts.tables?.close();
-        for(const item of Object.values(mounts))item?.reset?.();
-        switchView("canvas");
+        panels.reset();
       }
     };
   }

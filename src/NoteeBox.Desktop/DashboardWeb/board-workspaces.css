@@ -1,9 +1,5 @@
 .showing-board #board-page { flex-direction: column; gap:0; }
 .local-board-aux { display:contents; }
-.local-board-tasks { min-width:0;min-height:0;flex:1;overflow:auto;background:var(--board-well); }
-.local-board-task-panel { min-width:0;min-height:100%; }
-.local-board-view-status { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--board-muted); padding:0 12px; }
-.local-board-view-status:has(span:empty) { display:none; }
 .local-export-form { display:grid; gap:10px; padding:16px; }
 .local-export-field { display:flex; justify-content:space-between;align-items:center;gap:12px; }
 .local-export-check { display:flex; align-items:center;gap:6px; }
@@ -27,7 +23,6 @@
 .board-sticky[data-shape=symbol] .board-note-text { grid-row:2; height:100%; min-height:0; padding:4px 8px; text-align:center; font-size:12px; }
 .board-sticky[data-shape=symbol] .board-handle { position:absolute; z-index:1; top:2px; left:2px; background:var(--board-surface); }
 
-.local-board-task-panel.nt-host:not([hidden]) { height:100%; min-height:0; }
 
 .board-snap-guides { position:absolute; inset:0; z-index:9100; pointer-events:none; }
 .board-snap-guide { position:absolute; background:var(--board-accent); }
@@ -37,8 +32,6 @@
 .board-sticky-metadata { position:absolute; inset:auto 8px 4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; pointer-events:none; font-size:11px; color:var(--sticky-ink); }
 .board-sticky:has(.board-sticky-metadata) .board-note-text { padding-bottom:16px; }
 
-/* The dock and popovers remain over the board; only work views need a left gutter. */
-.showing-tool-view { display:flex; flex-direction:column; padding-inline-start:64px; }
 .board-creation { max-height:calc(100dvh - 120px); overflow-y:auto; scrollbar-width:thin; }
 @media (min-height:680px) { .board-creation { overflow:visible; } }
 @media (max-height:560px) { .board-creation { grid-template-columns:1fr; } }

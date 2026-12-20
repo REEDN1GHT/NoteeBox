@@ -325,7 +325,7 @@
         if(gesture?.id!==event.pointerId)return;
         const diff=event.clientX-gesture.x;if(Math.abs(diff)<4&&!gesture.delta)return;
         gesture.delta=Math.round(diff*gesture.ratio);
-        bar.style.transform="translateX("+Math.round(gesture.delta/gesture.ratio)+"px)";
+        bar.style.transform="translateX("+Math.round(gesture.delta*track.clientWidth/days)+"px)";
         bar.classList.toggle("tv-dragging",!!gesture.delta);
       });
       function end(event,save){
@@ -434,7 +434,17 @@
       modal.showModal();inputs.title.focus({preventScroll:true});
     }
     refresh();
-    return {refresh};
+    function forExport() {
+      const data=read(), tasks=listed(data), cols=statusNames(data);
+      if(mode==="timeline") {
+        const bounds=period(anchor??today(),scale);
+        return {start:bounds[0],end:bounds.at(-1),rows:tasks.map(c=>({name:c.title,dates:taskDates(c)}))};
+      }
+      const fieldsShown=fields.filter(([k])=>visible.has(k));
+      return {headers:fieldsShown.map(([,label])=>label),rows:tasks.map(card=>fieldsShown.map(([key])=>
+        key==="priority" ? l[card.priority]||l.none : key==="progress" ? progress(card)+"%" : String(fieldKey(card,key,cols))))};
+    }
+    return {refresh,forExport};
   }
   window.NoteeBoxTaskViews=Object.freeze({mount});
 })();

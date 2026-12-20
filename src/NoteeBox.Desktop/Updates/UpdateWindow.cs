@@ -69,12 +69,9 @@ internal sealed class UpdateWindow : Window
             {
                 new TextBlock { Text = text.Format("update.current", CurrentVersion), FontWeight = FontWeight.SemiBold },
                 _status,
-                new TextBlock { Text = text["update.read_only"], TextWrapping = TextWrapping.Wrap,
-                    IsVisible = !center.Status.InstallationSupported },
                 new WrapPanel { Children = { _check, _install, close } },
             },
         };
-        _install.IsVisible = center.Status.InstallationSupported;
         Refresh();
         center.Changed += OnChange;
         Closed += (_, _) =>
@@ -94,7 +91,8 @@ internal sealed class UpdateWindow : Window
         if (_closed || _busy) return;
         var state = _center.Status;
         _check.IsEnabled = state.State != "checking";
-        _install.IsEnabled = state.State == "available" && _center.Verified is not null;
+        _install.IsVisible = state.InstallationSupported && state.State == "available" && _center.Verified is not null;
+        _install.IsEnabled = _install.IsVisible;
         _status.Text = state.State switch
         {
             "available" => _text.Format("update.notice", state.AvailableVersion!),
