@@ -258,7 +258,8 @@ public partial class NotesWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (e.Key == Key.Enter && (e.KeyModifiers.HasFlag(KeyModifiers.Control)
+            || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
         {
             e.Handled = true;
             SaveNote();

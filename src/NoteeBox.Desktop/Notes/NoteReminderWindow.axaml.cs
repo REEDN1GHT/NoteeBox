@@ -40,7 +40,8 @@ public sealed partial class NoteReminderWindow : Window
         var monitor = Screens.Primary;
         if (monitor is null || ClientSize.Height <= 0) return;
         var safe = monitor.WorkingArea;
-        var extent = PixelSize.FromSize(new Size(ClientSize.Width + 18, ClientSize.Height + 18), monitor.Scaling);
+        var scale = OperatingSystem.IsMacOS() ? 1 : monitor.Scaling;
+        var extent = PixelSize.FromSize(new Size(ClientSize.Width + 18, ClientSize.Height + 18), scale);
         Position = new PixelPoint(safe.X + Math.Max(0, safe.Width - extent.Width),
                                   safe.Y + Math.Max(0, safe.Height - extent.Height));
     }

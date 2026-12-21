@@ -1,4 +1,5 @@
 {
+  "notes.save_shortcut": "Save (⌘ + Enter)",
   "drive.syncHint": "Data on this Mac and Google Drive will merge. Changes and deletions sync automatically while NoteeBox is running, using private app storage without a separate password.",
   "drive.intro": "Access spaces, notes, reminders and boards on your devices. Settings stay on this Mac.",
   "drive.forget": "Forget sign-in on this Mac",

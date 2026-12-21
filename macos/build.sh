@@ -43,7 +43,8 @@ for lib in "$bin"/*.dylib; do codesign --force --sign - --timestamp=none "$lib";
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 file "$bin/NoteeBox" "$bin/libNoteeBoxMac.dylib"
-lipo -verify_arch "$(uname -m)" "$bin/NoteeBox"
+lipo "$bin/NoteeBox" -verify_arch "$(uname -m)"
+lipo "$bin/libNoteeBoxMac.dylib" -verify_arch "$(uname -m)"
 
 for language in ru en; do
   python3 macos/check_app.py "$bin/NoteeBox" "$language"
