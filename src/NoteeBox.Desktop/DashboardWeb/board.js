@@ -935,8 +935,9 @@
     if (state?.ready && state.edit === state.sent) models.delete(state.id);
   }
 
-  async function load(model) {
+  async function load(model, background = false) {
     if (model.loading) return;
+    const edit = model.edit;
     model.loading = true;
     model.error = undefined;
     sync(model);
@@ -944,6 +945,7 @@
       const response = await fetch(endpoint(model), { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
       const result = await response.json();
+      if (background && (state !== model || model.edit !== edit || !shown || editingContent())) return;
       Object.assign(model,boardDocument.read(result));
       model.revision = result.revision;
       model.baseline = boardDocument.snapshot(model);
@@ -957,7 +959,7 @@
         selected = linking = undefined;
         selectedIds = new Set();
         drawCards();
-        initialView(model, true);
+        if (!background) initialView(model, true);
       }
     } catch { model.error = "loadFailed"; }
     finally { model.loading = false; sync(model); }
@@ -2948,5 +2950,15 @@
     sync(model);
   }
 
-  window.NoteeBoxBoard = { show, hide, updateDetails };
+  function editingContent() {
+    return linking || document.querySelector("dialog[open]") ||
+      document.activeElement?.matches("textarea, input, [contenteditable=true]");
+  }
+  function canRefresh() {
+    return canEditBoard() && !state.saving && !state.error && state.edit === state.sent && !editingContent();
+  }
+  function refreshRevision(board) {
+    if (canRefresh() && board.id === state.id && board.revision > state.revision) void load(state, true);
+  }
+  window.NoteeBoxBoard = { show, hide, updateDetails, canRefresh, refreshRevision };
 })();

@@ -282,6 +282,11 @@ async function refreshBoards() {
   try {
     const updated = await request("boards");
     if (id !== boardRequest) return;
+    if (currentView === "board" && currentBoard && window.NoteeBoxBoard?.canRefresh?.()) {
+      const current = updated.find(board => board.id === currentBoard.id);
+      if (current) window.NoteeBoxBoard.refreshRevision(current);
+      else if (boards.some(board => board.id === currentBoard.id)) leaveBoard();
+    }
     if (boardsLoaded && !boardsUnavailable && boards.length === updated.length &&
         updated.every((board, i) => boards[i].id === board.id && boards[i].revision === board.revision)) return;
     replaceBoards(updated);

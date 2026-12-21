@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="NoteeBox.GoogleClientId" Value="test-123.apps.googleusercontent.com" />
+    <Compile Include="../../src/NoteeBox.Desktop/Data/BoardStore.cs" Link="BoardStore.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Data/BoardWorkspaceData.cs" Link="BoardWorkspaceData.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Data/NotesStore.cs" Link="NotesStore.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Sync/*.cs" Exclude="../../src/NoteeBox.Desktop/Sync/DriveWindow.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

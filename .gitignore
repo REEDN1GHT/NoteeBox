@@ -13,3 +13,6 @@ boards/*.json
 *.dpapi
 *private*.pem
 .env
+client_secret*.json
+*.nbox
+*.nbox.partial

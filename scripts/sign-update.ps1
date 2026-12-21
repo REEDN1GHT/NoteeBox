@@ -40,7 +40,8 @@ try {
     if ($Tag -cne "v$version" -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Tag and project version must match.' }
     $assets = (Resolve-Path -LiteralPath $Assets).Path
     $setup = Get-Item -LiteralPath (Join-Path $assets 'NoteeBox-Setup-win-x64.exe')
-    if ($setup.VersionInfo.ProductVersion -cne $version -or $setup.Length -le 0 -or $setup.Length -gt 250MB) {
+    # Inno Setup pads the version resource with spaces.
+    if ($setup.VersionInfo.ProductVersion.TrimEnd(' ') -cne $version -or $setup.Length -le 0 -or $setup.Length -gt 250MB) {
         throw 'Unexpected installer version or size.'
     }
     $checksums = Get-Content -LiteralPath (Join-Path $assets 'SHA256SUMS.txt')

@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using NoteeBox.Desktop.Updates;
+using NoteeBox.Desktop.Sync;
 
 namespace NoteeBox.Desktop;
 
@@ -27,7 +28,7 @@ internal sealed class SettingsWindow : Window
     private Key? _recorded;
 
     public SettingsWindow(Texts text, GlobalShortcut shortcut, Action<HotkeyBinding?> save, Action openMenu, Action openCalendar,
-        UpdateCenter updates, Action<bool> saveAutomatic, Action showUpdates)
+        UpdateCenter updates, Action<bool> saveAutomatic, Action showUpdates, BackupService backups, DriveSync drive)
     {
         _text = text;
         _shortcut = shortcut;
@@ -99,8 +100,11 @@ internal sealed class SettingsWindow : Window
             _updateNotice, new WrapPanel { Children = { check, details } } } };
         var separator2 = new Border();
         separator2.Classes.Add("rule");
+        var backup = MakeButton(text["drive.open"], () => _ = new DriveWindow(text, backups, drive).ShowDialog(this));
+        var separator3 = new Border();
+        separator3.Classes.Add("rule");
         Content = new ScrollViewer { Content = new StackPanel { Spacing = 16, Margin = new Thickness(24),
-            Children = { top, separator, shortcutSection, separator2, updateSection } } };
+            Children = { top, separator, shortcutSection, separator2, backup, separator3, updateSection } } };
         void RenderUpdate()
         {
             var state = updates.Status;

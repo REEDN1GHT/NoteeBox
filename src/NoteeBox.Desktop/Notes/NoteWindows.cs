@@ -11,6 +11,11 @@ internal sealed class NoteWindows(Texts text, NotesStore store)
     private readonly Dictionary<Guid, NotesWindow> _editors = [];
     private NoteSpaceWindow? _addSpace;
 
+    internal void RefreshSynced()
+    {
+        foreach (var editor in _editors.Values) editor.RefreshSynced();
+    }
+
     public void ShowSpace(Guid id, Guid? noteId = null, PixelPoint? near = null)
     {
         try

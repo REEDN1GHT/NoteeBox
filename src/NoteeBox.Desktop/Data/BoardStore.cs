@@ -42,6 +42,35 @@ internal sealed partial class BoardStore(string directory)
     private readonly string _views = Path.Combine(Path.GetFullPath(directory), "board-views");
     private readonly string _directory = Path.Combine(Path.GetFullPath(directory), "boards");
     private readonly object _gate = new();
+    internal object SyncRoot => _gate;
+    internal long Generation { get; private set; }
+    internal bool DirectoryExists => Directory.Exists(_directory);
+
+    internal Dictionary<string, BoardSnapshot> ExportAll()
+    {
+        lock (_gate)
+        {
+            if (!Directory.Exists(_directory)) return [];
+            return Directory.EnumerateFiles(_directory, "*.json")
+                .Select(path => Path.GetFileNameWithoutExtension(path))
+                .Where(ValidBoardId).ToDictionary(id => id, Get);
+        }
+    }
+
+    internal void AddRestored(string id, BoardSnapshot board)
+    {
+        lock (_gate) Write(PathFor(id), ValidateSnapshot(id, board), overwrite: false);
+    }
+
+    internal void ReplaceSynced(string id, BoardSnapshot board, long revision)
+    {
+        lock (_gate)
+        {
+            var path = PathFor(id);
+            CheckRevision(path, revision);
+            Write(path, ValidateSnapshot(id, board with { Revision = checked(revision + 1) }));
+        }
+    }
     private readonly Dictionary<string, (DateTime Written, BoardSummary Summary)> _cache = new(StringComparer.Ordinal);
 
     public BoardSummary[] List()
@@ -143,6 +172,7 @@ internal sealed partial class BoardStore(string directory)
         {
             CheckRevision(path, revision);
             File.Delete(path);
+            Generation++;
             _cache.Remove(id);
             try { File.Delete(ViewPath(id)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* View metadata is not board content. */ }
@@ -263,22 +293,7 @@ internal sealed partial class BoardStore(string directory)
         {
             using var stream = File.OpenRead(path);
             var snapshot = JsonSerializer.Deserialize(stream, BoardFileJsonContext.Default.BoardSnapshot);
-            if (snapshot is null || snapshot.Revision is < 0 or >= 9_007_199_254_740_991L)
-                throw new JsonException("Invalid board revision.");
-
-            ValidateItems(snapshot.Cards, snapshot.Connections, snapshot.Strokes, snapshot.Frames, snapshot.Groups, snapshot.LockedIds);
-            ValidateWorkspace(snapshot.Kanban, snapshot.Diagrams, snapshot.Layers, snapshot.Cards);
-            ValidateMedia(snapshot.Code, snapshot.Images, snapshot.Cards);
-            ValidateExtra(snapshot.Docs, snapshot.Slides, snapshot.Tables, snapshot.Charts);
-            ValidateLocalTools(snapshot.Widgets, snapshot.Comments);
-            ValidateSavedTemplates(snapshot.Templates);
-            ValidatePanels(snapshot.Panels, snapshot.Tables, snapshot.Kanban);
-            var id = Path.GetFileNameWithoutExtension(path);
-            if (snapshot.Name is null && ValidDay(id))
-                return snapshot with { Day = id };
-            if (string.IsNullOrWhiteSpace(snapshot.Name) || snapshot.Day is not null && !ValidDay(snapshot.Day))
-                throw new JsonException("Invalid board details.");
-            return snapshot;
+            return ValidateSnapshot(Path.GetFileNameWithoutExtension(path), snapshot);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -290,9 +305,29 @@ internal sealed partial class BoardStore(string directory)
         }
     }
 
+    internal static BoardSnapshot ValidateSnapshot(string id, BoardSnapshot? snapshot)
+    {
+        if (!ValidBoardId(id) || snapshot is null || snapshot.Revision is < 0 or >= 9_007_199_254_740_991L)
+            throw new JsonException("Invalid board revision.");
+
+        ValidateItems(snapshot.Cards, snapshot.Connections, snapshot.Strokes, snapshot.Frames, snapshot.Groups, snapshot.LockedIds);
+        ValidateWorkspace(snapshot.Kanban, snapshot.Diagrams, snapshot.Layers, snapshot.Cards);
+        ValidateMedia(snapshot.Code, snapshot.Images, snapshot.Cards);
+        ValidateExtra(snapshot.Docs, snapshot.Slides, snapshot.Tables, snapshot.Charts);
+        ValidateLocalTools(snapshot.Widgets, snapshot.Comments);
+        ValidateSavedTemplates(snapshot.Templates);
+        ValidatePanels(snapshot.Panels, snapshot.Tables, snapshot.Kanban);
+        if (snapshot.Name is null && ValidDay(id))
+            return snapshot with { Day = id };
+        if (string.IsNullOrWhiteSpace(snapshot.Name) || snapshot.Day is not null && !ValidDay(snapshot.Day))
+            throw new JsonException("Invalid board details.");
+        return snapshot;
+    }
+
     private void Write(string path, BoardSnapshot snapshot, bool overwrite = true)
     {
         WriteFile(path, snapshot, BoardFileJsonContext.Default.BoardSnapshot, overwrite);
+        Generation++;
         _cache.Remove(Path.GetFileNameWithoutExtension(path));
     }
 

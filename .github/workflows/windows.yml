@@ -3,6 +3,9 @@ name: Windows x64
 on:
   push:
     branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,11 +25,28 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      - name: Check release tag before packaging
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python scripts/release.py check-tag "$env:RELEASE_TAG"
       - name: Test notes, migration and reminders
         run: dotnet run --project tests/NotesStore.Tests -c Release
+      - name: Test signed in-app updates
+        run: dotnet run --project tests/ReleaseUpdates.Tests -c Release
+      - name: Test Drive backups and browser sign-in
+        run: dotnet run --project tests/DriveSync.Tests -c Release
       - name: Build installer and portable package
         shell: pwsh
+        env:
+          OFFICIAL: ${{ github.repository == 'REEDN1GHT/NoteeBox' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+          NOTEEBOX_GOOGLE_CLIENT_ID: ${{ vars.NOTEEBOX_GOOGLE_CLIENT_ID }}
+          NOTEEBOX_EMBED_GOOGLE_DESKTOP_SECRET: ${{ github.repository == 'REEDN1GHT/NoteeBox' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.NOTEEBOX_EMBED_GOOGLE_DESKTOP_SECRET || '' }}
         run: |
+          if ($env:OFFICIAL -eq 'true' -and (!$env:NOTEEBOX_GOOGLE_CLIENT_ID -or !$env:NOTEEBOX_EMBED_GOOGLE_DESKTOP_SECRET)) {
+            throw 'The Google Desktop app client is required for official NoteeBox builds.'
+          }
           $setup = Join-Path $env:RUNNER_TEMP 'inno-setup.exe'
           $compiler = Join-Path $env:RUNNER_TEMP 'Inno'
           Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $setup
@@ -40,9 +60,7 @@ jobs:
           if ((Get-Item 'artifacts/NoteeBox/NoteeBox.exe').VersionInfo.ProductVersion -ne $version) {
             throw 'Incorrect application version'
           }
-          Get-Item 'artifacts/NoteeBox-Setup-win-x64.exe','artifacts/NoteeBox-win-x64.zip' |
-            ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } |
-            Set-Content -Encoding ascii 'artifacts/SHA256SUMS.txt'
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: NoteeBox-win-x64
@@ -51,4 +69,142 @@ jobs:
           path: |
             artifacts/NoteeBox-Setup-win-x64.exe
             artifacts/NoteeBox-win-x64.zip
-            artifacts/SHA256SUMS.txt
+
+  release-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests/release -p 'test_*.py' -v
+
+  authenticode:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'REEDN1GHT/NoteeBox'
+    needs: [build, release-checks]
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    environment: authenticode
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release commit and signing configuration
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: |
+          python scripts/release.py check-tag "$env:TAG"
+          if ($LASTEXITCODE) { throw 'Invalid release tag' }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE) { throw 'Release commit must be in main' }
+          foreach ($n in 'AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_SUBSCRIPTION_ID','AZURE_SIGNING_ENDPOINT','AZURE_SIGNING_ACCOUNT','AZURE_SIGNING_PROFILE') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($n))) { throw "Missing $n in authenticode environment" }
+          }
+          if ($env:AZURE_SIGNING_ENDPOINT -notmatch '^https://[a-z0-9-]+[.]codesigning[.]azure[.]net/?$') { throw 'Expected Microsoft Artifact Signing regional HTTPS endpoint' }
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: NoteeBox-win-x64
+          path: release-assets
+      - uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: Azure/artifact-signing-action@b443cf8ea4124818d2ea9f043cba29fc3ec47b16 # v1
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\release-assets\NoteeBox-Setup-win-x64.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Verify timestamped Authenticode and hash final assets
+        shell: pwsh
+        run: |
+          $path = 'release-assets/NoteeBox-Setup-win-x64.exe'
+          $signature = Get-AuthenticodeSignature -LiteralPath $path
+          if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate) {
+            throw "Installer requires a trusted timestamped Authenticode signature (status: $($signature.Status))"
+          }
+          Get-Item -LiteralPath $path,'release-assets/NoteeBox-win-x64.zip' |
+            ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } |
+            Set-Content -Encoding ascii 'release-assets/SHA256SUMS.txt'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: NoteeBox-release-signed
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            release-assets/NoteeBox-Setup-win-x64.exe
+            release-assets/NoteeBox-win-x64.zip
+            release-assets/SHA256SUMS.txt
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'REEDN1GHT/NoteeBox'
+    needs: authenticode
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    environment: release
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release commit and stable version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release.py check-tag "$TAG"
+          git merge-base --is-ancestor HEAD origin/main
+          git fetch --no-tags origin "refs/tags/$TAG:refs/notebox/release-candidate"
+          test "$(git rev-parse 'refs/notebox/release-candidate^{commit}')" = "$(git rev-parse HEAD)"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: NoteeBox-release-signed
+          path: release-assets
+      - name: Sign and independently verify release manifest
+        env:
+          RELEASE_SIGNING_PRIVATE_KEY_PEM: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY_PEM }}
+          TAG: ${{ github.ref_name }}
+        run: python3 scripts/release.py sign "$TAG" release-assets
+      - name: Publish only after all assets are ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          # Fail closed on API errors. Never overwrite an existing release or a draft.
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fqx -- "$TAG" <<< "$existing"; then
+            echo "::error::Release or draft for $TAG already exists; no files were changed"
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "NoteeBox ${TAG#v}" --generate-notes \
+            NoteeBox-Setup-win-x64.exe NoteeBox-win-x64.zip SHA256SUMS.txt \
+            update-manifest.json update-manifest.sig
+          # gh stages assets in a draft before making this release public.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease,assets,url \
+            | jq -e 'select(.isDraft == false and .isPrerelease == false and
+                ([.assets[].name]|sort) == (["NoteeBox-Setup-win-x64.exe","NoteeBox-win-x64.zip",
+                 "SHA256SUMS.txt","update-manifest.json","update-manifest.sig"]|sort)) | .url'

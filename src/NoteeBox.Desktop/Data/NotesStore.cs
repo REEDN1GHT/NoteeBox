@@ -43,6 +43,8 @@ public sealed class NotesStore
 
     private readonly string _path;
     private readonly object _gate = new();
+    internal object SyncRoot => _gate;
+    internal bool FileExists => File.Exists(_path);
     private NotesFile? _data;
     private Guid _revision = Guid.NewGuid();
 
@@ -289,11 +291,7 @@ public sealed class NotesStore
         {
             using var stream = File.OpenRead(_path);
             var data = JsonSerializer.Deserialize(stream, NotesJsonContext.Default.NotesFile);
-            if (data is null || data.Spaces is null || data.Notes is null
-                || !HasValidSpaces(data.Spaces, out var spaceIds) || !HasValidNotes(data.Notes, spaceIds))
-            {
-                throw new JsonException("Invalid notes data.");
-            }
+            Validate(data);
             for (var i = 0; i < data.Notes.Length; i++)
             {
                 if (data.Notes[i] is { Completed: true } old)
@@ -310,6 +308,19 @@ public sealed class NotesStore
             // Keep the original file in place when it cannot be read.
             throw new IOException("Could not read the notes file.", ex);
         }
+    }
+
+    internal static void Validate([System.Diagnostics.CodeAnalysis.NotNull] NotesFile? data)
+    {
+        if (data is null || data.Spaces is null || data.Notes is null
+            || !HasValidSpaces(data.Spaces, out var spaceIds) || !HasValidNotes(data.Notes, spaceIds))
+            throw new JsonException("Invalid notes data.");
+    }
+
+    internal void Import(NotesFile data)
+    {
+        Validate(data);
+        lock (_gate) Save(data);
     }
 
     private static bool HasValidSpaces(NoteSpace[] spaces, out HashSet<Guid> spaceIds)

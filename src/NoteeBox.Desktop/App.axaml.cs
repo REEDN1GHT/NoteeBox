@@ -11,6 +11,7 @@ using NoteeBox.Desktop.Dashboard;
 using NoteeBox.Desktop.Data;
 using NoteeBox.Desktop.Notes;
 using NoteeBox.Desktop.Ring;
+using NoteeBox.Desktop.Sync;
 using NoteeBox.Desktop.Updates;
 
 namespace NoteeBox.Desktop;
@@ -22,6 +23,8 @@ public partial class App : Application
     private Texts _text = null!;
     private Preferences _preferences = null!;
     private NotesStore _store = null!;
+    private BackupService _backups = null!;
+    private DriveSync _drive = null!;
     private NoteWindows _noteWindows = null!;
     private NotesDashboard _dashboard = null!;
     private SettingsWindow? _settings;
@@ -98,7 +101,12 @@ public partial class App : Application
         }
         _preferences = new Preferences(Program.DataDirectory);
         _shortcut.Binding = _preferences.LoadHotkey();
-        _dashboard = new NotesDashboard(_store, logger.CreateLogger<NotesDashboard>(), new BoardStore(Program.DataDirectory),
+        var boards = new BoardStore(Program.DataDirectory);
+        _backups = new BackupService(_store, boards);
+        _drive = new DriveSync(_backups, DriveLogin.DirectoryFor(Program.DataDirectory));
+        _drive.Received += () => Dispatcher.UIThread.Post(_noteWindows.RefreshSynced);
+        _drive.Start();
+        _dashboard = new NotesDashboard(_store, logger.CreateLogger<NotesDashboard>(), boards,
             () => _center.Status, () => _center.CheckAsync(manual: true), () => Dispatcher.UIThread.Post(ShowUpdates));
         var reminders = new NoteReminders(_store, note => _noteWindows.ShowSpace(note.SpaceId, note.Id), logger.CreateLogger<NoteReminders>(), _text);
 
@@ -129,6 +137,7 @@ public partial class App : Application
 
         desktop.Exit += (_, _) =>
         {
+            _drive.Dispose();
             reminders.Dispose();
             _ring.Close();
             _shortcut.Dispose();
@@ -230,7 +239,7 @@ public partial class App : Application
             _preferences.SaveAutomaticChecks(enabled);
             _center.SetAutomatic(enabled);
             if (enabled) _ = _center.CheckAsync(manual: false);
-        }, ShowUpdates);
+        }, ShowUpdates, _backups, _drive);
 
     private void ShowRing(PixelPoint? pointer, int page = 0)
     {

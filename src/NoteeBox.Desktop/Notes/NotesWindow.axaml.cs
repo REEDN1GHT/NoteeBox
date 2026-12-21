@@ -52,6 +52,8 @@ public partial class NotesWindow : Window
         }
     }
 
+    internal void RefreshSynced() => RefreshRows(reloadCleanEditor: true);
+
     private void RefreshRows(bool reloadCleanEditor = false)
     {
         if (_store is null || _text is null || _space is null)
