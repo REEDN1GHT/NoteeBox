@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <MacBridgeDir>$(BaseIntermediateOutputPath)native/$(Configuration)/$(RuntimeIdentifier)/</MacBridgeDir>
+    <MacArchFlags Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">-arch arm64</MacArchFlags>
+    <MacArchFlags Condition="'$(RuntimeIdentifier)' == 'osx-x64'">-arch x86_64</MacArchFlags>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <None Include="$(MacBridgeDir)libNoteeBoxMac.dylib" Link="libNoteeBoxMac.dylib"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <Target Name="BuildMacBridge" Condition="$([MSBuild]::IsOSPlatform('OSX'))"
+          BeforeTargets="PrepareForBuild" Inputs="$(MSBuildThisFileDirectory)NoteeBoxMac.m;$(MSBuildThisFileFullPath)"
+          Outputs="$(MacBridgeDir)libNoteeBoxMac.dylib">
+    <MakeDir Directories="$(MacBridgeDir)" />
+    <Exec Command="xcrun clang -dynamiclib -fobjc-arc -O2 -mmacosx-version-min=14.0 $(MacArchFlags) -framework Foundation -framework Security -framework Carbon -framework CoreGraphics -install_name @rpath/libNoteeBoxMac.dylib &quot;$(MSBuildThisFileDirectory)NoteeBoxMac.m&quot; -o &quot;$(MacBridgeDir)libNoteeBoxMac.dylib&quot;" />
+  </Target>
+</Project>

@@ -8,6 +8,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="../../src/NoteeBox.Desktop/Sync/DriveLogin.cs" Link="DriveLogin.cs" />
+    <Compile Include="../../src/NoteeBox.Desktop/Sync/MacKeychain.cs" Link="MacKeychain.cs" />
     <Compile Include="../../src/NoteeBox.Desktop/Sync/DriveError.cs" Link="DriveError.cs" />
     <Compile Include="../../src/NoteeBox.Desktop/Sync/DrivePage.cs" Link="DrivePage.cs" />
   </ItemGroup>

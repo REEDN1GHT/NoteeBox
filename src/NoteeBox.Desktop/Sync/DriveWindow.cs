@@ -174,7 +174,8 @@ internal sealed class DriveWindow : Window
         ClearSecrets();
         _form.Children.Clear();
         var client = DriveClient.Configured();
-        var ready = OperatingSystem.IsWindows() && (_login.Connected || client is not null && _clients.Available(client));
+        var supported = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+        var ready = supported && (_login.Connected || client is not null && _clients.Available(client));
         if (ready)
         {
             if (_login.Connected)
@@ -221,7 +222,7 @@ internal sealed class DriveWindow : Window
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
                 await ShowStorageAsync(new FolderStorage(path), path, ct);
         }, primary: !ready));
-        if (!ready && OperatingSystem.IsWindows()) _form.Children.Add(Label(T("noClient")));
+        if (!ready && supported) _form.Children.Add(Label(T("noClient")));
     }
 
     private async Task ConnectAsync(DriveClient? client, CancellationToken ct, bool reconnect = false)

@@ -17,6 +17,9 @@ internal sealed class Texts
         if (Language != "en")
             foreach (var (key, value) in Load(Language))
                 _strings[key] = value;
+        if (OperatingSystem.IsMacOS())
+            foreach (var (key, value) in Load(Language + ".macos"))
+                _strings[key] = value;
     }
 
     public string Language { get; }

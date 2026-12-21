@@ -40,7 +40,7 @@ internal sealed record DriveClient(string Id, string? Secret = null)
 
 }
 
-// Desktop-app configuration is per Windows user. Google account tokens remain per profile.
+// Desktop-app configuration is per OS user. Google account tokens remain per profile.
 internal sealed class LocalDriveClient(string directory)
 {
     internal static LocalDriveClient ForCurrentUser() => new(Path.Combine(
@@ -54,6 +54,8 @@ internal sealed class LocalDriveClient(string directory)
     internal DriveClient Resolve(DriveClient client)
     {
         if (client.IsComplete || !Available(client)) return client;
+        if (OperatingSystem.IsMacOS())
+            return client with { Secret = Encoding.UTF8.GetString(MacKeychain.Load(PathFor(client))) };
         var protector = CreateProtector(directory, "NoteeBox.GoogleClient.v1." + client.Id);
         return client with { Secret = protector.Unprotect(File.ReadAllText(PathFor(client))) };
     }
@@ -62,6 +64,11 @@ internal sealed class LocalDriveClient(string directory)
     {
         if (!client.IsComplete) throw new DriveError("missingSecret");
         Directory.CreateDirectory(directory);
+        if (OperatingSystem.IsMacOS())
+        {
+            MacKeychain.Save(PathFor(client), Encoding.UTF8.GetBytes(client.Secret!));
+            return;
+        }
         var protector = CreateProtector(directory, "NoteeBox.GoogleClient.v1." + client.Id);
         var path = PathFor(client);
         var temp = path + ".tmp";
@@ -109,6 +116,11 @@ internal sealed class DriveLogin(string directory, HttpClient http)
     private void Save(DriveCredentials account)
     {
         Directory.CreateDirectory(directory);
+        if (OperatingSystem.IsMacOS())
+        {
+            MacKeychain.Save(AccountPath, JsonSerializer.SerializeToUtf8Bytes(account));
+            return;
+        }
         var bytes = Protector().Protect(JsonSerializer.SerializeToUtf8Bytes(account));
         var temp = AccountPath + ".tmp";
         try
@@ -122,13 +134,16 @@ internal sealed class DriveLogin(string directory, HttpClient http)
     internal void Forget()
     {
         _accessToken = null;
+        if (OperatingSystem.IsMacOS()) MacKeychain.Forget(AccountPath);
         if (Connected) File.Delete(AccountPath);
     }
 
     private async Task<DriveCredentials> LoadAsync(CancellationToken ct)
     {
-        var bytes = Protector().Unprotect(await File.ReadAllBytesAsync(AccountPath, ct));
-        return JsonSerializer.Deserialize<DriveCredentials>(bytes) ?? throw new InvalidDataException();
+        var bytes = OperatingSystem.IsMacOS() ? MacKeychain.Load(AccountPath)
+            : Protector().Unprotect(await File.ReadAllBytesAsync(AccountPath, ct));
+        try { return JsonSerializer.Deserialize<DriveCredentials>(bytes) ?? throw new InvalidDataException(); }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
     }
 
     internal async Task<DriveClient> SavedClientAsync(CancellationToken ct) => (await LoadAsync(ct)).Client;

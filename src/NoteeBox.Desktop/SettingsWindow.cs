@@ -159,6 +159,7 @@ internal sealed class SettingsWindow : Window
 
     private void RefreshBinding()
     {
+        _hookStatus.IsVisible = _shortcut.Failed;
         _binding.Text = _recording ? _text["app.capturing"] : _shortcut.Binding?.Label ?? _text["app.disabled"];
         _record.Content = _text[_recording ? "common.cancel" : "app.record"];
         AutomationProperties.SetName(_record, _text[_recording ? "common.cancel" : "notes.shortcut_record"]);

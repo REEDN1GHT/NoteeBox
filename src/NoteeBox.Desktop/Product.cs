@@ -31,6 +31,7 @@ internal static class Product
 
     public static WindowIcon CreateIcon(bool dark)
     {
+        if (OperatingSystem.IsMacOS()) return new WindowIcon(Mark(dark));
         using var stream = AssetLoader.Open(AssetUri(dark ? "Brand/mark-dark.ico" : "Brand/mark.ico"));
         return new WindowIcon(stream);
     }

@@ -56,11 +56,24 @@ internal sealed class UpdateWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         _check.Content = text["update.check"];
-        _install.Content = text["update.install"];
+        _install.Content = text[OperatingSystem.IsMacOS() ? "update.release" : "update.install"];
         var close = new Button { Content = text["common.close"] };
         close.Click += (_, _) => Close();
         _check.Click += async (_, _) => await _center.CheckAsync(manual: true);
-        _install.Click += async (_, _) => await InstallAsync();
+        _install.Click += async (_, _) =>
+        {
+            if (OperatingSystem.IsMacOS() && _center.Status.AvailableVersion is { } release)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo($"https://github.com/REEDN1GHT/NoteeBox/releases/tag/v{release}")
+                        { UseShellExecute = true })?.Dispose();
+                }
+                catch { _status.Text = _text["update.check_failed"]; }
+                return;
+            }
+            await InstallAsync();
+        };
         Content = new StackPanel
         {
             Margin = new Thickness(22),
@@ -91,7 +104,8 @@ internal sealed class UpdateWindow : Window
         if (_closed || _busy) return;
         var state = _center.Status;
         _check.IsEnabled = state.State != "checking";
-        _install.IsVisible = state.InstallationSupported && state.State == "available" && _center.Verified is not null;
+        _install.IsVisible = state.State == "available" &&
+            (OperatingSystem.IsMacOS() || state.InstallationSupported && _center.Verified is not null);
         _install.IsEnabled = _install.IsVisible;
         _status.Text = state.State switch
         {

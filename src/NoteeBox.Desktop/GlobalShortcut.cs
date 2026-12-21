@@ -10,7 +10,8 @@ namespace NoteeBox.Desktop;
 internal sealed class GlobalShortcut : IDisposable
 {
     // Keep callbacks short. Only a matching shortcut is posted to the UI thread.
-    private readonly SimpleGlobalHook _hook = new();
+    private SimpleGlobalHook? _hook;
+    private MacShortcut? _mac;
     private volatile HotkeyBinding? _binding;
     private volatile bool _recording;
     private volatile bool _disposed;
@@ -23,11 +24,28 @@ internal sealed class GlobalShortcut : IDisposable
     public bool Failed => _failed;
     public event Action<PixelPoint?>? Pressed;
 
-    public HotkeyBinding? Binding { get => _binding; set => _binding = value; }
-    public bool Recording { get => _recording; set => _recording = value; }
+    public HotkeyBinding? Binding { get => _binding; set { _binding = value; UpdateMacBinding(); } }
+    public bool Recording { get => _recording; set { _recording = value; UpdateMacBinding(); } }
+
+    private void UpdateMacBinding()
+    {
+        if (_disposed || _mac is null) return;
+        _failed = !_mac.Bind(_recording ? null : _binding);
+        if (_failed) Unavailable?.Invoke();
+    }
 
     public void Start()
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            _mac = new MacShortcut(point => Dispatcher.UIThread.Post(() =>
+            {
+                if (!_disposed && !_recording && _binding is not null) Pressed?.Invoke(point);
+            }));
+            UpdateMacBinding();
+            return;
+        }
+        _hook = new SimpleGlobalHook();
         var held = new HashSet<KeyCode>();
         if (!OperatingSystem.IsWindows())
             _hook.MouseMoved += (_, e) => { lock (_pointerLock) _lastPointer = new PixelPoint(e.Data.X, e.Data.Y); };
@@ -70,6 +88,7 @@ internal sealed class GlobalShortcut : IDisposable
 
     public PixelPoint? CursorPosition()
     {
+        if (OperatingSystem.IsMacOS()) return MacShortcut.CursorPosition();
         if (OperatingSystem.IsWindows() && GetCursorPos(out var point))
             return new PixelPoint(point.X, point.Y);
         lock (_pointerLock)
@@ -85,7 +104,8 @@ internal sealed class GlobalShortcut : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        try { _hook.Dispose(); }
+        _mac?.Bind(null);
+        try { _hook?.Dispose(); }
         catch (HookException) { }
         _thread?.Join(TimeSpan.FromSeconds(3));
     }

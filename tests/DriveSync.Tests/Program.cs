@@ -71,7 +71,7 @@ try
 
     var handler = new SimulatedDrive();
     using var http = new HttpClient(handler);
-    if (OperatingSystem.IsWindows())
+    if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
     {
         var config = temp.CreateSubdirectory("local").FullName;
         var login = new DriveLogin(config, http);
@@ -88,6 +88,7 @@ try
         Check(!clients.Available(partial), "unconfigured desktop client");
         clients.Save(partial with { Secret = "example-client" });
         var client = new LocalDriveClient(clientDirectory).Resolve(partial);
+        if (OperatingSystem.IsMacOS()) MacKeychain.Forget(Directory.GetFiles(clientDirectory, "*.bin").Single());
         Check(partial.Id == client.Id && client.Secret == "example-client" && !client.ToString().Contains("example-client") &&
             DriveClient.FromId("https://example.org/invalid.apps.googleusercontent.com") is null &&
             !clients.Available(new("different.apps.googleusercontent.com")) &&

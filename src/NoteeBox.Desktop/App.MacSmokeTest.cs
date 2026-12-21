@@ -1,0 +1,58 @@
+using Avalonia.Controls.ApplicationLifetimes;
+using NoteeBox.Desktop.Notes;
+using NoteeBox.Desktop.Sync;
+
+namespace NoteeBox.Desktop;
+
+public partial class App
+{
+    // Run from the packaged app in CI, always with a new, isolated profile.
+    private async void RunMacSmokeTest(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        static void Verify(bool success, string name)
+        {
+            if (!success) throw new InvalidOperationException(name);
+            Console.WriteLine("OK " + name);
+        }
+
+        try
+        {
+            Verify(_settings?.IsVisible == true && _tray?.IsVisible == true, "Settings and menu bar");
+            Verify(!_shortcut.Failed && _shortcut.CursorPosition() is not null, "Carbon shortcut and cursor");
+            _shortcut.Recording = true;
+            _shortcut.Recording = false;
+            Verify(!_shortcut.Failed, "Re-register shortcut");
+            ShowRing(_shortcut.CursorPosition());
+            Verify(_ring.IsVisible, "Radial menu");
+            await Task.Delay(350);
+            _ring.Close();
+            var space = _store.AddSpace("Smoke test");
+            var item = _store.AddNote(space.Id, "Local test note", null, DateTimeOffset.UtcNow.AddDays(1));
+            var editor = new NotesWindow(_store, _text, space);
+            editor.Show();
+            editor.SelectNote(item.Id);
+            var reminder = new NoteReminderWindow(item.Text, () => { });
+            reminder.Show();
+            Verify(editor.IsVisible && reminder.IsVisible, "Note editor and reminder");
+            await Task.Delay(250);
+            reminder.Close();
+            editor.Close();
+            var drive = new DriveWindow(_text, _backups, _drive);
+            drive.Show();
+            Verify(drive.IsVisible && DriveClient.Configured()?.IsComplete == true, "Google Drive configuration");
+            await Task.Delay(250);
+            drive.Close();
+            var root = await _dashboard.StartAsync();
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            Verify((await http.GetStringAsync(root)).Contains("board.js"), "Calendar and board HTML");
+            Verify((await http.GetStringAsync(new Uri(root, "board.js"))).Contains("NoteeBoxBoard"), "Board script");
+            Console.WriteLine("NOTEEBOX_MAC_SMOKE_OK");
+            desktop.Shutdown(0);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            desktop.Shutdown(1);
+        }
+    }
+}

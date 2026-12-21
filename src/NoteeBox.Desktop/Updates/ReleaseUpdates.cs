@@ -37,6 +37,15 @@ internal sealed class ReleaseUpdates(HttpClient http, string publicKey)
     public async Task<Version?> DiscoverAsync(Version current, CancellationToken stop) =>
         (await ReadLatestAsync(current, stop)).NewVersion;
 
+    public async Task<Version?> DiscoverMacAsync(Version current, CancellationToken stop)
+    {
+        var (root, version) = await ReadLatestAsync(current, stop);
+        if (version is null) return null;
+        var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
+            System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64";
+        return FindAsset(root, "v" + version, $"NoteeBox-macos-{arch}.dmg") is null ? null : version;
+    }
+
     public async Task<AvailableUpdate?> CheckAsync(Version current, CancellationToken stop)
     {
         var (root, version) = await ReadLatestAsync(current, stop);

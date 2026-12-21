@@ -13,4 +13,5 @@
     <Compile Include="../../src/NoteeBox.Desktop/Sync/*.cs" Exclude="../../src/NoteeBox.Desktop/Sync/DriveWindow.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <Import Project="../../macos/Native.targets" />
 </Project>

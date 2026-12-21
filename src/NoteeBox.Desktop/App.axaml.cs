@@ -92,7 +92,7 @@ public partial class App : Application
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                logger.CreateLogger<App>().LogWarning(ex, "Could not initialize the Documents profile");
+                logger.CreateLogger<App>().LogWarning(ex, "Could not initialize the default profile");
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
                 _noteWindows.ShowError(_text["notes.profile_error"]);
                 logger.Dispose();
@@ -103,7 +103,8 @@ public partial class App : Application
         _shortcut.Binding = _preferences.LoadHotkey();
         var boards = new BoardStore(Program.DataDirectory);
         _backups = new BackupService(_store, boards);
-        _drive = new DriveSync(_backups, DriveLogin.DirectoryFor(Program.DataDirectory));
+        _drive = new DriveSync(_backups, Program.MacSmokeTest ? Path.Combine(Program.DataDirectory, "test-drive")
+            : DriveLogin.DirectoryFor(Program.DataDirectory));
         _drive.Received += () => Dispatcher.UIThread.Post(_noteWindows.RefreshSynced);
         _drive.Start();
         _dashboard = new NotesDashboard(_store, logger.CreateLogger<NotesDashboard>(), boards,
@@ -116,13 +117,15 @@ public partial class App : Application
         _updateLog = logger.CreateLogger<ReleaseUpdates>();
         _center = new UpdateCenter(version, key is not null, _preferences.LoadAutomaticChecks(), async stop =>
         {
+            if (OperatingSystem.IsMacOS())
+                return new UpdateFinding(await _updates.DiscoverMacAsync(version, stop), null);
             if (key is null)
                 return new UpdateFinding(await _updates.DiscoverAsync(version, stop), null);
             var result = await _updates.CheckAsync(version, stop);
             return new UpdateFinding(result?.Version, result);
         }, ex => _updateLog.LogDebug(ex, "Update check failed"));
         _center.Changed += () => Dispatcher.UIThread.Post(RefreshUpdateItem);
-        _ = _center.CheckAsync(manual: false);
+        if (!Program.MacSmokeTest) _ = _center.CheckAsync(manual: false);
         CreateTray(desktop);
         _shortcut.Pressed += point => ShowRing(point);
         _shortcut.Start();
@@ -152,6 +155,8 @@ public partial class App : Application
 
         if (!Program.Background)
             ShowSettings();
+        if (Program.MacSmokeTest)
+            Dispatcher.UIThread.Post(() => RunMacSmokeTest(desktop), DispatcherPriority.Background);
     }
 
     private void CreateTray(IClassicDesktopStyleApplicationLifetime desktop)

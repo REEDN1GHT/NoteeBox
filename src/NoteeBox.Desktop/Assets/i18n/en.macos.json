@@ -1,0 +1,9 @@
+{
+  "drive.syncHint": "Data on this Mac and Google Drive will merge. Changes and deletions sync automatically while NoteeBox is running, using private app storage without a separate password.",
+  "drive.intro": "Access spaces, notes, reminders and boards on your devices. Settings stay on this Mac.",
+  "drive.forget": "Forget sign-in on this Mac",
+  "drive.accountError": "Unable to read Keychain data. Check access for NoteeBox and sign in again.",
+  "notes.profile_error": "Could not open the profile in ~/Library/Application Support/NoteeBox/Data. Check folder access.",
+  "app.hook_failed": "Shortcut unavailable. Choose another combination or open notes from the menu bar.",
+  "update.release": "View release on GitHub"
+}

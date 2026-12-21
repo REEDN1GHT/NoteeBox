@@ -1,0 +1,67 @@
+name: macOS preview
+on:
+  push:
+    branches: [build/macos-1.0.4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.repository == 'REEDN1GHT/NoteeBox' && github.ref == 'refs/heads/build/macos-1.0.4'
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: '10.0.x'
+      - name: Native Mac build and launch checks
+        env:
+          NOTEEBOX_GOOGLE_CLIENT_ID: ${{ vars.NOTEEBOX_GOOGLE_CLIENT_ID }}
+          NOTEEBOX_EMBED_GOOGLE_DESKTOP_SECRET: ${{ secrets.NOTEEBOX_EMBED_GOOGLE_DESKTOP_SECRET }}
+        run: |
+          test -n "$NOTEEBOX_GOOGLE_CLIENT_ID" && test -n "$NOTEEBOX_EMBED_GOOGLE_DESKTOP_SECRET"
+          bash macos/build.sh
+      - name: Exercise Keychain, OAuth and sync in a temporary keychain
+        if: always() && !cancelled()
+        run: |
+          temp="$RUNNER_TEMP/noteebox-ci.keychain-db"
+          pass="$(openssl rand -hex 24)"
+          security create-keychain -p "$pass" "$temp"
+          security default-keychain -s "$temp"
+          security list-keychains -d user -s "$temp"
+          security unlock-keychain -p "$pass" "$temp"
+          dotnet run -c Release --project tests/DriveSync.Tests
+      - name: Test notes, board, calendar, reminders and updates
+        if: always() && !cancelled()
+        run: |
+          for suite in NotesStore BoardDashboard ReleaseUpdates; do
+            dotnet run --project "tests/$suite.Tests" -c Release
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: NoteeBox-macos-${{ matrix.arch }}
+          path: artifacts/macos/NoteeBox-macos-${{ matrix.arch }}.*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

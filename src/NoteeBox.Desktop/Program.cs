@@ -11,11 +11,21 @@ internal static class Program
     public static bool Background { get; private set; }
     public static DesktopInstance Instance { get; private set; } = null!;
     public static bool HasCustomDataDirectory { get; private set; }
+    internal static bool MacSmokeTest { get; private set; }
 
     [STAThread]
     public static int Main(string[] args)
     {
-        var dataOverride = Environment.GetEnvironmentVariable(Product.DataDirectoryVariable);
+        MacSmokeTest = OperatingSystem.IsMacOS() && args.Contains("--mac-smoke-test");
+        if (!MacSmokeTest) return Run(args);
+        var temp = Directory.CreateTempSubdirectory("noteebox-test-");
+        try { return Run(args, temp.FullName); }
+        finally { temp.Delete(true); }
+    }
+
+    private static int Run(string[] args, string? isolated = null)
+    {
+        var dataOverride = isolated ?? Environment.GetEnvironmentVariable(Product.DataDirectoryVariable);
         if (string.IsNullOrWhiteSpace(dataOverride))
             dataOverride = Environment.GetEnvironmentVariable(Product.LegacyDirectoryVariable);
         HasCustomDataDirectory = !string.IsNullOrWhiteSpace(dataOverride);

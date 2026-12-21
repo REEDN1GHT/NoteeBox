@@ -4,6 +4,9 @@ internal static class UserProfile
 {
     public static string DefaultDirectory()
     {
+        if (OperatingSystem.IsMacOS())
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Library", "Application Support", Product.DataDirectoryName, "Data");
         // Respect Windows Known Folder redirection, including OneDrive and network locations.
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments,
             Environment.SpecialFolderOption.DoNotVerify);
@@ -19,6 +22,11 @@ internal static class UserProfile
 
     public static void InitializeDefault(string directory)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            Directory.CreateDirectory(directory);
+            return;
+        }
         var documents = Path.GetDirectoryName(directory)!;
         var legacy = Path.Combine(documents, Product.LegacyDirectoryName);
         if (Directory.Exists(legacy))
