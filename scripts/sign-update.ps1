@@ -1,12 +1,13 @@
 #requires -Version 7.4
 <#
-Sign a NoteeBox update manifest locally using the Windows user that initialized
+Sign a NoteeBox update manifest and optional release checksums locally using the Windows user that initialized
 the release key. This script never signs executables or uploads private material.
 #>
 [CmdletBinding(DefaultParameterSetName='Sign')]
 param(
     [Parameter(Mandatory, ParameterSetName='Initialize')][switch] $Initialize,
     [Parameter(Mandatory, ParameterSetName='Sign')][string] $Assets,
+    [Parameter(ParameterSetName='Sign')][switch] $SignChecksums,
     [Parameter(Mandatory, ParameterSetName='Sign')][string] $Tag
 )
 $ErrorActionPreference = 'Stop'
@@ -58,9 +59,24 @@ try {
     if ($read -ne $raw.Length -or $rsa.KeySize -lt 3072) { throw 'Invalid key.' }
     $algorithm = [Security.Cryptography.HashAlgorithmName]::SHA256
     $padding = [Security.Cryptography.RSASignaturePadding]::Pkcs1
+    if ($SignChecksums) {
+        $names = @($setup.Name, 'NoteeBox-win-x64.zip', 'NoteeBox-macos-arm64.dmg',
+            'NoteeBox-macos-arm64.zip', 'NoteeBox-macos-x64.dmg', 'NoteeBox-macos-x64.zip')
+        $lines = foreach ($name in $names) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $assets $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
+        }
+        $bytes = [Text.Encoding]::ASCII.GetBytes(($lines -join "`n") + "`n")
+        $signedSums = $rsa.SignData($bytes, $algorithm, $padding)
+    }
     $signature = $rsa.SignData($payload, $algorithm, $padding)
     $rsa.ImportFromPem([IO.File]::ReadAllText($public))
     if (!$rsa.VerifyData($payload, $signature, $algorithm, $padding)) { throw 'Public key mismatch.' }
+    if ($SignChecksums) {
+        if (!$rsa.VerifyData($bytes, $signedSums, $algorithm, $padding)) { throw 'Checksum signature failed.' }
+        [IO.File]::WriteAllBytes((Join-Path $assets 'SHA256SUMS.txt'), $bytes)
+        [IO.File]::WriteAllBytes((Join-Path $assets 'SHA256SUMS.txt.sig'), $signedSums)
+    }
     [IO.File]::WriteAllBytes((Join-Path $assets 'update-manifest.json'), $payload)
     [IO.File]::WriteAllBytes((Join-Path $assets 'update-manifest.sig'), $signature)
     Write-Output "Verified signed update for $Tag ($installerHash)"

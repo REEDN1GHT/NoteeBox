@@ -2,6 +2,10 @@
 
 const translations = {
   en: {
+    graph: "Graph", findNode: "Find a space, note or tag", links: "Links",
+    zoomOut: "Zoom out", zoomIn: "Zoom in", fit: "Fit all spaces",
+    linkHint: "Connect notes with #tags or [[Note title]]",
+    preview: "Preview", write: "Edit", bold: "Bold", italic: "Italic", heading: "Heading", list: "List", code: "Code",
     version: "Version",
     updates: "Updates",
     updateDetails: "Update status",
@@ -55,6 +59,10 @@ const translations = {
     dayCount: count => count === 1 ? "1 note" : `${count} notes`,
   },
   ru: {
+    graph: "Граф", findNode: "Найти спейс, заметку или тег", links: "Связи",
+    zoomOut: "Отдалить", zoomIn: "Приблизить", fit: "Показать все спейсы",
+    linkHint: "Связывайте заметки через #теги или [[Название заметки]]",
+    preview: "Просмотр", write: "Править", bold: "Жирный", italic: "Курсив", heading: "Заголовок", list: "Список", code: "Код",
     version: "Версия",
     updates: "Обновления",
     updateDetails: "Статус обновлений",
@@ -138,6 +146,9 @@ const shapes = {
   left: '<path d="m14 6-6 6 6 6"/>',
   right: '<path d="m10 6 6 6-6 6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  graph: '<circle cx="6" cy="7" r="3"/><circle cx="18" cy="5" r="2"/><circle cx="15" cy="18" r="3"/><path d="M9 7l7-2M7.8 9.5l5 6M18 7l-2 8"/>',
+  fit: '<path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>',
   spaces: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
   edit: '<path d="m13.5 6.5 4 4M5 19l4.4-.8L20 7.6a1.5 1.5 0 0 0 0-2.1L18.5 4a1.5 1.5 0 0 0-2.1 0L5.8 14.6 5 19Z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>',
@@ -422,9 +433,8 @@ function renderLibrary() {
 }
 
 function toneFor(spaceId) {
-  let value = 0;
-  for (const character of spaceId ?? "") value = (value * 31 + character.charCodeAt(0)) % 6;
-  return String(value);
+  // Use distinct colors for the first six spaces across the sidebar and graph.
+  return String(Math.max(0, snapshot.spaces.findIndex(space => space.id === spaceId)) % 6);
 }
 
 function dot(spaceId) {
@@ -446,9 +456,13 @@ function button(className, label) {
   return element;
 }
 
+const markdown = createMarkdownEditor({byId, request, t});
+const graph = createSpaceGraph({byId, toneFor, t, openNote, chooseSpace, openSpace});
+
 function chooseSpace(id) {
   selectedSpace = id;
   render();
+  if (currentView === "graph") graph.focus(id);
   byId("spaces-list").querySelector('[aria-pressed="true"]')?.focus();
 }
 
@@ -532,7 +546,7 @@ function renderCalendar(notes) {
       const preview = document.createElement("span");
       preview.className = "day-preview";
       preview.setAttribute("aria-hidden", "true");
-      preview.textContent = datedNotes[0].text;
+      preview.textContent = noteCaption(datedNotes[0].text);
       day.append(preview);
     }
     day.addEventListener("click", () => {
@@ -611,7 +625,7 @@ function noteRow(note, timeLabel, timeIcon, containerId) {
   open.dataset.note = note.id;
   const content = document.createElement("span");
   content.className = "note-text";
-  content.textContent = note.text;
+  content.textContent = noteCaption(note.text, 2);
   const meta = document.createElement("span");
   meta.className = "note-meta";
   meta.id = `${containerId}-${note.id}`;
@@ -672,15 +686,20 @@ function render() {
   renderBoards();
   if (currentView === "calendar") renderCalendar(visibleNotes());
   if (currentView === "notes") renderNotes(visibleNotes());
+  if (currentView === "graph") graph.render(snapshot, selectedSpace);
 }
 
 function setView(view) {
   if (currentView === "board" && view !== "board") window.NoteeBoxBoard?.hide?.();
+  if (view === "graph" && currentView !== view) {
+    selectedSpace = null;
+    graph.reset();
+  }
   currentView = view;
   const hash = view === "board" ? `#boards/${currentBoard.id}` : view === "calendar" ? "" : `#${view}`;
   if (location.hash !== hash)
     history.pushState({ boardOrigin, selected: dateKey(selectedDate) }, "", location.pathname + location.search + hash);
-  for (const name of ["calendar", "notes", "boards"]) {
+  for (const name of ["calendar", "notes", "boards", "graph"]) {
     const active = view === name || (name === "boards" && view === "board");
     const control = byId(`${name}-view`);
     control.classList.toggle("selected", active);
@@ -718,6 +737,7 @@ function openNote(note = null, date = null, scheduleReminder = false) {
   editingNote = note;
   byId("note-title").textContent = scheduleReminder ? t.setReminder : note ? t.editNote : t.newNote;
   byId("note-body").value = note?.text ?? "";
+  markdown.edit();
   const space = byId("note-space");
   space.replaceChildren(...snapshot.spaces.map(item => new Option(item.name, item.id)));
   space.value = note?.spaceId ?? selectedSpace ?? snapshot.spaces[0]?.id;
@@ -814,6 +834,7 @@ async function saveNote(event) {
   const form = event.currentTarget;
   const text = byId("note-body").value.trim();
   if (!text) {
+    markdown.edit();
     setFormError("note", t.noteRequired);
     byId("note-body").focus();
     return;
@@ -1072,11 +1093,13 @@ function restoreView() {
     }
     openBoard(boards.find(board => board.id === match[1]) ?? { id: match[1] }, history.state?.boardOrigin ?? "boards");
   } else if (location.hash === "#boards") setView("boards");
+  else if (location.hash === "#graph") setView("graph");
   else if (location.hash === "#notes") setView("notes");
   else if (!location.hash) setView("calendar");
 }
 
 byId("calendar-view").addEventListener("click", () => setView("calendar"));
+byId("graph-view").addEventListener("click", () => setView("graph"));
 byId("notes-view").addEventListener("click", () => setView("notes"));
 byId("go-today").addEventListener("click", () => selectDate(new Date()));
 byId("previous-month").addEventListener("click", () => moveMonth(-1));

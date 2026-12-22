@@ -28,10 +28,11 @@ public partial class App
             Verify(_ring.HasMacOverlay, "Native ring level, all Spaces and fullscreen overlay");
             _ring.Close();
             var space = _store.AddSpace("Smoke test");
-            var item = _store.AddNote(space.Id, "Local test note", null, DateTimeOffset.UtcNow.AddDays(1));
+            var item = _store.AddNote(space.Id, "# Local **test**\n- [x] [Note](https://example.org)\n\n> text", null, DateTimeOffset.UtcNow.AddDays(1));
             var editor = new NotesWindow(_store, _text, space);
             editor.Show();
             editor.SelectNote(item.Id);
+            editor.SetPreview(true);
             var reminder = new NoteReminderWindow(item.Text, () => { });
             reminder.Show();
             Verify(editor.IsVisible && reminder.IsVisible, "Note editor and reminder");

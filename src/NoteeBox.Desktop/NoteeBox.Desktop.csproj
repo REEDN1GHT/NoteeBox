@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>NoteeBox.Desktop</RootNamespace>
     <AssemblyName>NoteeBox</AssemblyName>
-    <Version>1.0.4</Version>
+    <Version>1.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>REEDN1GHT</Authors>
     <RepositoryUrl>https://github.com/REEDN1GHT/NoteeBox</RepositoryUrl>
@@ -19,6 +19,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
     <PackageReference Include="SharpHook" Version="8.0.1" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

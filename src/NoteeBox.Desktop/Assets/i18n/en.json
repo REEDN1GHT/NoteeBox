@@ -1,4 +1,6 @@
 {
+  "notes.preview": "Preview",
+  "notes.write": "Edit",
   "drive.change": "Back",
   "drive.syncHint": "Enabling sync merges this PC and Google Drive. Edits and deletions sync automatically while NoteeBox runs. Sync uses private app storage without a separate password.",
   "drive.enable": "Enable sync",

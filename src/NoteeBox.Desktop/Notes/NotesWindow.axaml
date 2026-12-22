@@ -60,7 +60,15 @@
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="22,20,22,18" Spacing="16">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="EditorHeading" Classes="h2" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock x:Name="EditorHeading" Classes="h2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="1" x:Name="PreviewButton" Classes="ghost" Click="TogglePreview"
+                      ToolTip.Tip="Markdown" Content="{DynamicResource notes.preview}" />
+            </Grid>
+            <ScrollViewer x:Name="PreviewScroll" IsVisible="False" MinHeight="152" MaxHeight="264"
+                          HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="MarkdownPreview" Spacing="8" Margin="4,2,8,2" />
+            </ScrollViewer>
             <TextBox x:Name="NoteText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="152" MaxHeight="264"
                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                      VerticalContentAlignment="Top" PlaceholderText="{DynamicResource notes.placeholder}"

@@ -31,6 +31,11 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: python scripts/release.py check-tag "$env:RELEASE_TAG"
+      - name: Test space graph and Markdown
+        run: |
+          node tests/notes-graph.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/BoardDashboard.Tests -c Release
       - name: Test notes, migration and reminders
         run: dotnet run --project tests/NotesStore.Tests -c Release
       - name: Test signed in-app updates

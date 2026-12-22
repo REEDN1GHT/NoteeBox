@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Media;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using NoteeBox.Desktop.Data;
@@ -121,6 +123,7 @@ public partial class NotesWindow : Window
             LoadEditor(null);
             SelectCurrentRow();
         }
+        SetPreview(false);
         NoteText.Focus();
     }
 
@@ -135,6 +138,7 @@ public partial class NotesWindow : Window
     private void LoadEditor(NoteItem? note)
     {
         _loadingEditor = true;
+        SetPreview(false);
         _selectedNote = note;
         NoteText.Text = note?.Text ?? "";
         var defaults = DateTimeOffset.Now.AddHours(1);
@@ -146,6 +150,57 @@ public partial class NotesWindow : Window
         SetStatus(null);
         _loadingEditor = false;
         EditChanged();
+    }
+
+    private void TogglePreview(object? sender, RoutedEventArgs e) => SetPreview(!PreviewScroll.IsVisible);
+
+    internal void SetPreview(bool preview)
+    {
+        PreviewScroll.IsVisible = preview;
+        NoteText.IsVisible = !preview;
+        PreviewButton.Content = _text?[preview ? "notes.write" : "notes.preview"];
+        MarkdownPreview.Children.Clear();
+        if (!preview)
+        {
+            if (IsVisible) NoteText.Focus();
+            return;
+        }
+        PreviewScroll.Offset = default;
+        foreach (var line in NoteMarkdown.Parse(NoteText.Text ?? ""))
+        {
+            var block = new SelectableTextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = line.Heading switch { 0 => 14, 1 => 23, 2 => 19, _ => 16 },
+                FontWeight = line.Heading > 0 ? FontWeight.SemiBold : FontWeight.Normal,
+                Margin = new Avalonia.Thickness(line.Indent * 15, 0, 0, 0)
+            };
+            var inlines = block.Inlines!;
+            if (line.Quote) inlines.Add(new Run("│ "));
+            if (line.Marker.Length > 0) inlines.Add(new Run(line.Marker + " "));
+            foreach (var part in line.Parts)
+            {
+                if (part.Link != null)
+                {
+                    var link = new HyperlinkButton { Content = part.Text, NavigateUri = new Uri(part.Link),
+                        Padding = default, MinHeight = 0, MaxWidth = 300 };
+                    ToolTip.SetTip(link, part.Link);
+                    inlines.Add(new InlineUIContainer { Child = link });
+                    continue;
+                }
+                var run = new Run(part.Text);
+                if (part.Bold) run.FontWeight = FontWeight.Bold;
+                if (part.Italic || line.Quote) run.FontStyle = FontStyle.Italic;
+                if (part.Strike) run.TextDecorations = TextDecorations.Strikethrough;
+                if (part.Code)
+                {
+                    run.FontFamily = new FontFamily(OperatingSystem.IsMacOS() ? "Menlo" : "Consolas");
+                    run.Background = new SolidColorBrush(Color.FromArgb(32, 114, 139, 221));
+                }
+                inlines.Add(run);
+            }
+            MarkdownPreview.Children.Add(block);
+        }
     }
 
     private static void SetMoment(CheckBox enabled, DatePicker date, TimePicker time, DateTimeOffset? existing,
@@ -219,6 +274,7 @@ public partial class NotesWindow : Window
             return;
         if (string.IsNullOrWhiteSpace(NoteText.Text))
         {
+            SetPreview(false);
             SetStatus("notes.text_required", error: true);
             NoteText.Focus();
             return;
@@ -258,6 +314,26 @@ public partial class NotesWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (NoteText.IsFocused && e.Key is Key.B or Key.I &&
+            (e.KeyModifiers == KeyModifiers.Control || e.KeyModifiers == KeyModifiers.Meta))
+        {
+            e.Handled = true;
+            var mark = e.Key == Key.B ? "**" : "*";
+            var start = Math.Min(NoteText.SelectionStart, NoteText.SelectionEnd);
+            var selection = NoteText.SelectedText ?? "";
+            if ((NoteText.Text?.Length ?? 0) + mark.Length * 2 > NoteText.MaxLength) return;
+            NoteText.SelectedText = mark + selection + mark;
+            NoteText.SelectionStart = start + mark.Length;
+            NoteText.SelectionEnd = start + mark.Length + selection.Length;
+            return;
+        }
+        if (e.Key == Key.P && e.KeyModifiers.HasFlag(KeyModifiers.Shift) &&
+            (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
+        {
+            e.Handled = true;
+            SetPreview(!PreviewScroll.IsVisible);
+            return;
+        }
         if (e.Key == Key.Enter && (e.KeyModifiers.HasFlag(KeyModifiers.Control)
             || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
         {
@@ -286,7 +362,8 @@ public sealed class NotesRow
     }
 
     public NoteItem Note { get; }
-    public string Preview => Note.Text;
+    public string Preview => string.Join(" ", NoteMarkdown.Parse(Note.Text[..Math.Min(256, Note.Text.Length)])
+        .Select(line => string.Concat(line.Parts.Select(part => part.Text))));
 
     public string Details => string.Join(" · ", new[]
     {

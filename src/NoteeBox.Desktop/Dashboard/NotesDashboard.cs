@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NoteeBox.Desktop.Data;
+using NoteeBox.Desktop.Notes;
 using NoteeBox.Desktop.Updates;
 
 namespace NoteeBox.Desktop.Dashboard;
@@ -181,6 +182,9 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
         routes.MapGet("/board-charts.css", () => Asset("board-charts.css", "text/css; charset=utf-8"));
         routes.MapGet("/board-panels.css", () => Asset("board-panels.css", "text/css; charset=utf-8"));
         routes.MapGet("/board-workspaces.css", () => Asset("board-workspaces.css", "text/css; charset=utf-8"));
+        routes.MapGet("/graph.js", () => Asset("graph.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/notes.js", () => Asset("notes.js", "text/javascript; charset=utf-8"));
+        routes.MapGet("/notes.css", () => Asset("notes.css", "text/css; charset=utf-8"));
         routes.MapGet("/app.js", () => Asset("app.js", "text/javascript; charset=utf-8"));
         routes.MapGet("/board.css", () => Asset("board.css", "text/css; charset=utf-8"));
         routes.MapGet("/board.js", () => Asset("board.js", "text/javascript; charset=utf-8"));
@@ -232,6 +236,8 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
 
     private void MapNotesApi(RouteGroupBuilder api)
     {
+        api.MapPost("/markdown", (MarkdownInput input) => input.Text is { Length: <= NotesStore.MaxNoteTextLength }
+            ? Results.Json(NoteMarkdown.Parse(input.Text)) : Results.BadRequest());
         api.MapGet("/notes", () => ReadOrChange(() => Results.Json(store.GetSnapshot())));
         api.MapPost("/spaces", (SpaceInput input) => ReadOrChange(() => Results.Json(store.AddSpace(input.Name ?? ""))));
         api.MapPut("/spaces/{id:guid}", (Guid id, SpaceInput input) => ReadOrChange(() => Results.Json(store.RenameSpace(id, input.Name ?? ""))));
@@ -304,6 +310,7 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
     }
 }
 
+internal sealed record MarkdownInput(string? Text);
 internal sealed record SpaceInput(string? Name);
 internal sealed record SpaceRemovalInput(Guid Revision, bool DeleteNotes, Guid? DestinationId, string? NewSpaceName);
 internal sealed record NoteInput(Guid SpaceId, string? Text, DateTimeOffset? ScheduledAt, DateTimeOffset? ReminderAt,
@@ -319,6 +326,8 @@ internal sealed record NotesApiError(string Error);
 [JsonSerializable(typeof(BoardSummary[]))]
 [JsonSerializable(typeof(NoteSpace))]
 [JsonSerializable(typeof(NoteItem))]
+[JsonSerializable(typeof(MarkdownInput))]
+[JsonSerializable(typeof(List<NoteMarkdown.Line>))]
 [JsonSerializable(typeof(SpaceInput))]
 [JsonSerializable(typeof(NoteInput))]
 [JsonSerializable(typeof(NoteStateInput))]

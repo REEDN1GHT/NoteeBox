@@ -59,6 +59,9 @@
   <script src="board-workspaces.js" defer></script>
   <script src="board.js" defer></script>
   <script src="board-backup.js" defer></script>
+  <link rel="stylesheet" href="notes.css">
+  <script src="notes.js" defer></script>
+  <script src="graph.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -82,6 +85,9 @@
           </button>
           <button type="button" class="nav-button" id="boards-view" data-label="boards">
             <span data-icon="board"></span><span data-text="boards"></span>
+          </button>
+          <button type="button" class="nav-button" id="graph-view" data-label="graph">
+            <span data-icon="graph"></span><span data-text="graph"></span>
           </button>
         </nav>
       </div>
@@ -191,6 +197,28 @@
         </div>
         <div id="all-notes" class="note-list"></div>
       </section>
+      <section id="graph-page" class="panel" aria-labelledby="page-title" hidden>
+        <div class="graph-controls">
+          <label class="search">
+            <span data-icon="search"></span>
+            <input id="graph-search" type="search" data-placeholder="findNode" data-label="findNode">
+          </label>
+          <span id="graph-count" aria-live="polite"></span>
+          <div class="graph-zoom">
+            <button type="button" class="icon-button" id="graph-out" data-label="zoomOut">−</button>
+            <button type="button" class="icon-button" id="graph-fit" data-icon="fit" data-label="fit"></button>
+            <button type="button" class="icon-button" id="graph-in" data-label="zoomIn">+</button>
+          </div>
+        </div>
+        <div id="graph-stage">
+          <svg id="graph-map" role="group" data-label="graph" tabindex="0"><g id="graph-world"></g></svg>
+          <button id="graph-empty" class="button" type="button" data-text="newSpace" hidden></button>
+        </div>
+        <div class="graph-legend">
+          <span data-text="spaces"></span><span data-text="notes"></span><span data-text="links"></span>
+          <small data-text="linkHint"></small>
+        </div>
+      </section>
       <section id="boards-page" aria-labelledby="page-title" hidden>
         <label class="search" id="board-search-field">
           <span data-icon="search"></span>
@@ -253,10 +281,19 @@
         <h2 id="note-title"></h2>
         <button type="button" class="icon-button" data-close="note-dialog" data-icon="close" data-label="close"></button>
       </header>
-      <label class="field">
-        <span data-text="noteText"></span>
-        <textarea id="note-body" rows="5" required autofocus maxlength="20000"></textarea>
-      </label>
+      <div class="field md-field">
+        <div class="md-toolbar">
+          <label for="note-body">Markdown</label>
+          <button class="icon-button" type="button" data-format="bold" data-label="bold"><strong>B</strong></button>
+          <button class="icon-button" type="button" data-format="italic" data-label="italic"><em>I</em></button>
+          <button class="icon-button" type="button" data-format="heading" data-label="heading">H</button>
+          <button class="icon-button" type="button" data-format="list" data-label="list" data-icon="list"></button>
+          <button class="icon-button" type="button" data-format="code" data-label="code">&lt;/&gt;</button>
+          <button class="button small" id="md-toggle" type="button" data-text="preview" aria-pressed="false"></button>
+        </div>
+        <textarea id="note-body" rows="6" required autofocus maxlength="20000" data-label="noteText"></textarea>
+        <div id="md-preview" tabindex="0" aria-live="polite" hidden></div>
+      </div>
       <label class="field">
         <span data-text="space"></span>
         <select id="note-space" required></select>

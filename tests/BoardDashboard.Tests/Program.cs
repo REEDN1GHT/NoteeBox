@@ -13,6 +13,12 @@ try
     await using var dashboard = new NotesDashboard(new NotesStore(profile.FullName), NullLogger<NotesDashboard>.Instance,
         new BoardStore(profile.FullName), () => status, () => Task.FromResult(status), () => { });
     var address = await dashboard.StartAsync();
+    if (args.Contains("--serve"))
+    {
+        Console.WriteLine(address);
+        await Task.Delay(TimeSpan.FromMinutes(20));
+        return;
+    }
     using var http = new HttpClient { BaseAddress = address };
 
     async Task<HttpResponseMessage> Write(HttpMethod method, string path, object payload, bool permitted = true, string? origin = null)
@@ -32,6 +38,22 @@ try
     Check(page.IsSuccessStatusCode && page.Headers.Contains("Content-Security-Policy") &&
         (await page.Content.ReadAsStringAsync()).Contains("board.js"), "Production dashboard HTML and CSP");
 
+    foreach (var asset in new[] { "notes.js", "notes.css", "graph.js" })
+        Check((await http.GetAsync(asset)).IsSuccessStatusCode, "Embedded " + asset);
+    var markdown = new { text = "# **Title**\n\n> *quote*\n\n- [x] task\n\n[ok](https://example.org) [bad](javascript:alert(1)) <script>\n\n~~~\ncode\n~~~" };
+    using var preview = await Write(HttpMethod.Post, "api/markdown", markdown);
+    preview.EnsureSuccessStatusCode();
+    var lines = await preview.Content.ReadFromJsonAsync<List<NoteeBox.Desktop.Notes.NoteMarkdown.Line>>();
+    Check(lines is {Count: >= 5} && lines[0].Heading == 1 && lines[0].Parts[0].Bold &&
+        lines[1].Quote && lines[1].Parts[0].Italic && lines[2].Parts[0].Text == "☑" &&
+        lines[^1].Parts[0].Code, "Markdown headings, quotes, tasks, emphasis and code");
+    var runs = lines!.SelectMany(line => line.Parts).ToList();
+    Check(runs.Single(part => part.Link != null).Link == "https://example.org/" &&
+        string.Concat(runs.Select(part => part.Text)).Contains("<script>"), "Only web links, raw HTML stays text");
+    Check((await Write(HttpMethod.Post, "api/markdown", new {text = new string('a', 20001)})).StatusCode ==
+        HttpStatusCode.BadRequest, "Preview respects note length");
+    Check((await Write(HttpMethod.Post, "api/markdown", markdown, false)).StatusCode == HttpStatusCode.Forbidden,
+        "Markdown requires a local request");
     using var create = await Write(HttpMethod.Post, "api/boards", new { name = "Test" });
     create.EnsureSuccessStatusCode();
     var board = (await create.Content.ReadFromJsonAsync<BoardSummary>())!;
