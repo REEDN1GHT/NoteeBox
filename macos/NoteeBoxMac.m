@@ -1,4 +1,4 @@
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import <Security/Security.h>
 #import <Carbon/Carbon.h>
 
@@ -83,4 +83,26 @@ int nb_cursor(double *x, double *y) {
     *x = point.x;
     *y = point.y;
     return 1;
+}
+
+// Only the short-lived ring window gets overlay behavior.
+int nb_ring_window(void *handle, int configure) {
+    if (!handle || ![NSThread isMainThread]) return 0;
+    id object = (__bridge id)handle;
+    NSWindow *window = [object isKindOfClass:NSView.class] ? [object window] : object;
+    if (![window isKindOfClass:NSWindow.class]) return 0;
+
+    // Deployment target 14.0 includes the Stage Manager behavior (macOS 13).
+    NSWindowCollectionBehavior flags = NSWindowCollectionBehaviorCanJoinAllSpaces |
+        NSWindowCollectionBehaviorFullScreenAuxiliary |
+        NSWindowCollectionBehaviorCanJoinAllApplications |
+        NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
+    if (configure) {
+        window.collectionBehavior = flags;
+        window.level = NSPopUpMenuWindowLevel;
+        window.hidesOnDeactivate = NO;
+        if (window.visible) [window orderFrontRegardless];
+    }
+    return (window.collectionBehavior & flags) == flags &&
+           window.level == NSPopUpMenuWindowLevel;
 }

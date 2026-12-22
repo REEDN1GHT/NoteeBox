@@ -1,7 +1,7 @@
 name: macOS preview
 on:
   push:
-    branches: [build/macos-1.0.4]
+    branches: [main, feature/notes-graph-1.1]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   preview:
-    if: github.repository == 'REEDN1GHT/NoteeBox' && github.ref == 'refs/heads/build/macos-1.0.4'
+    if: github.repository == 'REEDN1GHT/NoteeBox' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/notes-graph-1.1')
     name: macOS ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 18

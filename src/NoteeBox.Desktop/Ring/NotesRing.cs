@@ -18,6 +18,15 @@ internal sealed class NotesRing
 
     public bool IsVisible => _window?.IsVisible == true;
 
+    [System.Runtime.InteropServices.DllImport("NoteeBoxMac")]
+    private static extern int nb_ring_window(nint handle, int configure);
+
+    private static bool MacOverlay(Window window, bool configure) =>
+        window.TryGetPlatformHandle() is { HandleDescriptor: "NSWindow" or "NSView" } handle &&
+        nb_ring_window(handle.Handle, configure ? 1 : 0) != 0;
+
+    internal bool HasMacOverlay => OperatingSystem.IsMacOS() && _window is { } window && MacOverlay(window, false);
+
     public void ShowAt(PixelPoint cursor, string title, IReadOnlyList<RingOption> options)
     {
         Close();
@@ -63,7 +72,10 @@ internal sealed class NotesRing
             window.Position = new PixelPoint(Fit(cursor.X, work.X, work.Right), Fit(cursor.Y, work.Y, work.Bottom));
         }
         _window = window;
+        // Set Spaces membership before AppKit orders the window on screen.
+        if (OperatingSystem.IsMacOS()) MacOverlay(window, true);
         window.Show();
+        if (OperatingSystem.IsMacOS()) MacOverlay(window, true);
         window.Activate();
         surface.Focus();
         surface.Start();

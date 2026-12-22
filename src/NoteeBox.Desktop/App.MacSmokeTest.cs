@@ -25,6 +25,7 @@ public partial class App
             ShowRing(_shortcut.CursorPosition());
             Verify(_ring.IsVisible, "Radial menu");
             await Task.Delay(350);
+            Verify(_ring.HasMacOverlay, "Native ring level, all Spaces and fullscreen overlay");
             _ring.Close();
             var space = _store.AddSpace("Smoke test");
             var item = _store.AddNote(space.Id, "Local test note", null, DateTimeOffset.UtcNow.AddDays(1));
