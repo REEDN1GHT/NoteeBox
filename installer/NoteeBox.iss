@@ -35,7 +35,12 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
+[CustomMessages]
+english.LoginTask=Start NoteeBox in the system tray when I sign in
+russian.LoginTask=Запускать NoteeBox в трее при входе в Windows
+
 [Tasks]
+Name: "login"; Description: "{cm:LoginTask}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
@@ -49,5 +54,31 @@ Source: "..\LICENSES\*.txt"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
 Name: "{group}\NoteeBox"; Filename: "{app}\NoteeBox.exe"
 Name: "{autodesktop}\NoteeBox"; Filename: "{app}\NoteeBox.exe"; Tasks: desktopicon
 
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NoteeBox"; ValueData: """{app}\NoteeBox.exe"" --background"; Tasks: login; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "NoteeBox"; Tasks: not login; Flags: deletevalue
+
 [Run]
 Filename: "{app}\NoteeBox.exe"; Description: "{cm:LaunchProgram,NoteeBox}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+procedure InitializeWizard;
+var
+  PreviousCommand: String;
+begin
+  { Preserve changes made in NoteeBox Settings since the last installation.
+    First upgrade from versions without the task uses the visible default. }
+  if GetPreviousData('LoginTaskAvailable', '') = 'yes' then
+  begin
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'NoteeBox', PreviousCommand)
+      and (PreviousCommand <> '') then
+      WizardSelectTasks('login')
+    else
+      WizardSelectTasks('!login');
+  end;
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  SetPreviousData(PreviousDataKey, 'LoginTaskAvailable', 'yes');
+end;
