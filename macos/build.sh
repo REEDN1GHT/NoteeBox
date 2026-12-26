@@ -46,8 +46,9 @@ file "$bin/NoteeBox" "$bin/libNoteeBoxMac.dylib"
 lipo "$bin/NoteeBox" -verify_arch "$(uname -m)"
 lipo "$bin/libNoteeBoxMac.dylib" -verify_arch "$(uname -m)"
 
+xcrun clang -fobjc-arc -framework AppKit -framework CoreGraphics macos/FullscreenProbe.m -o "$stage/probe"
 for language in ru en; do
-  python3 macos/check_app.py "$bin/NoteeBox" "$language"
+  python3 macos/check_app.py "$bin/NoteeBox" "$language" "$stage/probe"
 done
 codesign --verify --deep --strict "$app"
 ln -s /Applications "$stage/layout/Applications"

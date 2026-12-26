@@ -1,4 +1,7 @@
 {
+  "login.start": "Start NoteeBox when I sign in",
+  "login.approval": "Allow in macOS Login Items",
+  "login.error": "Could not set up login. Check the app permissions.",
   "notes.preview": "Preview",
   "notes.write": "Edit",
   "drive.change": "Back",

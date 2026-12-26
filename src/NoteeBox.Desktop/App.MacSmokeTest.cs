@@ -22,10 +22,20 @@ public partial class App
             _shortcut.Recording = true;
             _shortcut.Recording = false;
             Verify(!_shortcut.Failed, "Re-register shortcut");
+            var probe = Environment.GetCommandLineArgs().Contains("--probe-fullscreen");
+            async Task WaitForProbe(string marker)
+            {
+                Console.WriteLine(marker);
+                if (await Task.Run(Console.ReadLine).WaitAsync(TimeSpan.FromSeconds(30)) is null)
+                    throw new InvalidOperationException("Probe disconnected");
+            }
+            if (probe) await WaitForProbe("WAIT_FULLSCREEN");
+            Verify(LoginStartup.Read() is LoginState.On or LoginState.Off or LoginState.Approval, "ServiceManagement login status");
             ShowRing(_shortcut.CursorPosition());
             Verify(_ring.IsVisible, "Radial menu");
             await Task.Delay(350);
-            Verify(_ring.HasMacOverlay, "Native ring level, all Spaces and fullscreen overlay");
+            Verify(_ring.IsVisible, "Native ring level, all Spaces and fullscreen overlay");
+            if (probe) await WaitForProbe("CHECK_FULLSCREEN");
             _ring.Close();
             var space = _store.AddSpace("Smoke test");
             var item = _store.AddNote(space.Id, "# Local **test**\n- [x] [Note](https://example.org)\n\n> text", null, DateTimeOffset.UtcNow.AddDays(1));

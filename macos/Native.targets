@@ -12,6 +12,6 @@
           BeforeTargets="PrepareForBuild" Inputs="$(MSBuildThisFileDirectory)NoteeBoxMac.m;$(MSBuildThisFileFullPath)"
           Outputs="$(MacBridgeDir)libNoteeBoxMac.dylib">
     <MakeDir Directories="$(MacBridgeDir)" />
-    <Exec Command="xcrun clang -dynamiclib -fobjc-arc -O2 -mmacosx-version-min=14.0 $(MacArchFlags) -framework AppKit -framework Foundation -framework Security -framework Carbon -framework CoreGraphics -install_name @rpath/libNoteeBoxMac.dylib &quot;$(MSBuildThisFileDirectory)NoteeBoxMac.m&quot; -o &quot;$(MacBridgeDir)libNoteeBoxMac.dylib&quot;" />
+    <Exec Command="xcrun clang -dynamiclib -fobjc-arc -O2 -mmacosx-version-min=14.0 $(MacArchFlags) -framework ServiceManagement -framework AppKit -framework Foundation -framework Security -framework Carbon -framework CoreGraphics -install_name @rpath/libNoteeBoxMac.dylib &quot;$(MSBuildThisFileDirectory)NoteeBoxMac.m&quot; -o &quot;$(MacBridgeDir)libNoteeBoxMac.dylib&quot;" />
   </Target>
 </Project>

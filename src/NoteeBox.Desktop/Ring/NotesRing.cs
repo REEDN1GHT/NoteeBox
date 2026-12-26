@@ -16,16 +16,8 @@ internal sealed class NotesRing
 {
     private Window? _window;
 
-    public bool IsVisible => _window?.IsVisible == true;
-
-    [System.Runtime.InteropServices.DllImport("NoteeBoxMac")]
-    private static extern int nb_ring_window(nint handle, int configure);
-
-    private static bool MacOverlay(Window window, bool configure) =>
-        window.TryGetPlatformHandle() is { HandleDescriptor: "NSWindow" or "NSView" } handle &&
-        nb_ring_window(handle.Handle, configure ? 1 : 0) != 0;
-
-    internal bool HasMacOverlay => OperatingSystem.IsMacOS() && _window is { } window && MacOverlay(window, false);
+    private MacRingPanel? _panel;
+    public bool IsVisible => _window?.IsVisible == true || _panel?.Visible == true;
 
     public void ShowAt(PixelPoint cursor, string title, IReadOnlyList<RingOption> options)
     {
@@ -37,6 +29,16 @@ internal sealed class NotesRing
             if (index >= 0)
                 choices[index].Invoke();
         });
+        if (OperatingSystem.IsMacOS())
+        {
+            _panel = new MacRingPanel(surface, cursor, RingSurface.Frame, panel =>
+            {
+                if (_panel == panel) Close();
+            }, surface.Stop);
+            surface.Start();
+            return;
+        }
+
         var window = new Window
         {
             Title = title,
@@ -65,17 +67,14 @@ internal sealed class NotesRing
         if ((window.Screens.ScreenFromPoint(cursor) ?? window.Screens.Primary) is { } display)
         {
             var work = display.WorkingArea;
-            var density = OperatingSystem.IsMacOS() ? 1d : display.Scaling;
+            var density = display.Scaling;
             var extent = Math.Min(Math.Min(work.Width, work.Height), (int)Math.Round(density * RingSurface.Frame));
             int Fit(int mouse, int start, int end) => Math.Clamp(mouse - extent / 2, start, end - extent);
             window.Width = window.Height = extent / density;
             window.Position = new PixelPoint(Fit(cursor.X, work.X, work.Right), Fit(cursor.Y, work.Y, work.Bottom));
         }
         _window = window;
-        // Set Spaces membership before AppKit orders the window on screen.
-        if (OperatingSystem.IsMacOS()) MacOverlay(window, true);
         window.Show();
-        if (OperatingSystem.IsMacOS()) MacOverlay(window, true);
         window.Activate();
         surface.Focus();
         surface.Start();
@@ -83,6 +82,9 @@ internal sealed class NotesRing
 
     public void Close()
     {
+        var panel = _panel;
+        _panel = null;
+        panel?.Dispose();
         var closing = _window;
         _window = null;
         closing?.Close();

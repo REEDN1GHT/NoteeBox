@@ -1,7 +1,7 @@
 name: macOS preview
 on:
   push:
-    branches: [main]
+    branches: [main, fix/mac-panel-login]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   preview:
-    if: github.repository == 'REEDN1GHT/NoteeBox' && github.ref == 'refs/heads/main'
+    if: github.repository == 'REEDN1GHT/NoteeBox' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/mac-panel-login')
     name: macOS ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 18

@@ -1,4 +1,7 @@
 {
+  "login.start": "Запускать NoteeBox при входе в систему",
+  "login.approval": "Разрешить в настройках macOS",
+  "login.error": "Не удалось настроить автозапуск. Проверьте права приложения.",
   "notes.preview": "Просмотр",
   "notes.write": "Править",
   "drive.change": "Назад",

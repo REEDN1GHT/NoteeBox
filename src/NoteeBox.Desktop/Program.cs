@@ -41,12 +41,13 @@ internal static class Program
             CultureInfo.DefaultThreadCurrentUICulture = culture;
         }
         Background = args.Contains("--background");
+        if (OperatingSystem.IsMacOS()) LoginStartup.WatchLaunch();
         var quit = args.Contains("--quit");
 
         using var instance = new DesktopInstance(DataDirectory);
         Instance = instance;
         if (!instance.IsFirst)
-            return instance.Forward(quit) ? 0 : 1;
+            return (Background && !quit) || instance.Forward(quit) ? 0 : 1;
         return quit ? 0 : BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
     }
 

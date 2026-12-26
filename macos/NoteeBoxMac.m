@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#import <ServiceManagement/ServiceManagement.h>
 #import <Security/Security.h>
 #import <Carbon/Carbon.h>
 
@@ -85,24 +86,110 @@ int nb_cursor(double *x, double *y) {
     return 1;
 }
 
-// Only the short-lived ring window gets overlay behavior.
-int nb_ring_window(void *handle, int configure) {
-    if (!handle || ![NSThread isMainThread]) return 0;
-    id object = (__bridge id)handle;
-    NSWindow *window = [object isKindOfClass:NSView.class] ? [object window] : object;
-    if (![window isKindOfClass:NSWindow.class]) return 0;
+// A plain NSWindow activates NoteeBox, which can move the user to the
+// desktop containing Settings. NonactivatingPanel must be set at init.
+typedef void (*RingDismiss)(void);
+@interface NBMenuPanel : NSPanel
+@property(nonatomic, assign) RingDismiss dismiss;
+@end
+@implementation NBMenuPanel
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (BOOL)canBecomeMainWindow { return NO; }
+- (void)resignKeyWindow {
+    [super resignKeyWindow];
+    if (self.dismiss) self.dismiss();
+}
+@end
 
-    // Deployment target 14.0 includes the Stage Manager behavior (macOS 13).
-    NSWindowCollectionBehavior flags = NSWindowCollectionBehaviorCanJoinAllSpaces |
-        NSWindowCollectionBehaviorFullScreenAuxiliary |
-        NSWindowCollectionBehaviorCanJoinAllApplications |
-        NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
-    if (configure) {
-        window.collectionBehavior = flags;
-        window.level = NSPopUpMenuWindowLevel;
-        window.hidesOnDeactivate = NO;
-        if (window.visible) [window orderFrontRegardless];
+static const NSWindowCollectionBehavior ringBehavior =
+    NSWindowCollectionBehaviorCanJoinAllSpaces |
+    NSWindowCollectionBehaviorFullScreenAuxiliary |
+    NSWindowCollectionBehaviorCanJoinAllApplications |
+    NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
+
+void *nb_ring_show(void *handle, double x, double y, double size, RingDismiss dismiss) {
+    NSView *view = (__bridge NSView *)handle;
+    if (![NSThread isMainThread] || ![view isKindOfClass:NSView.class]) return NULL;
+    // Carbon reports points downwards from the upper left of the primary screen.
+    NSPoint location = NSMakePoint(x, NSMaxY(NSScreen.screens.firstObject.frame) - y);
+    NSScreen *screen = NSScreen.mainScreen;
+    for (NSScreen *candidate in NSScreen.screens)
+        if (NSPointInRect(location, candidate.frame)) { screen = candidate; break; }
+    NSRect work = screen.visibleFrame;
+    size = MIN(size, MIN(work.size.width, work.size.height));
+    NSRect frame = NSMakeRect(MAX(NSMinX(work), MIN(location.x - size/2, NSMaxX(work) - size)),
+                              MAX(NSMinY(work), MIN(location.y - size/2, NSMaxY(work) - size)),
+                              size, size);
+    NBMenuPanel *panel = [[NBMenuPanel alloc] initWithContentRect:frame
+        styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+        backing:NSBackingStoreBuffered defer:NO];
+    panel.releasedWhenClosed = NO;
+    panel.collectionBehavior = ringBehavior;
+    panel.level = NSPopUpMenuWindowLevel;
+    panel.floatingPanel = YES;
+    panel.becomesKeyOnlyIfNeeded = NO;
+    panel.hidesOnDeactivate = NO;
+    panel.opaque = NO;
+    panel.hasShadow = NO;
+    panel.backgroundColor = NSColor.clearColor;
+    panel.animationBehavior = NSWindowAnimationBehaviorNone;
+    panel.acceptsMouseMovedEvents = YES;
+    panel.contentView = view;
+    panel.dismiss = dismiss;
+    [panel makeFirstResponder:view];
+    [panel orderFrontRegardless];
+    [panel makeKeyWindow];
+    return (__bridge_retained void *)panel;
+}
+
+void nb_ring_close(void *handle) {
+    NBMenuPanel *panel = (__bridge_transfer NBMenuPanel *)handle;
+    panel.dismiss = NULL;
+    [panel orderOut:nil];
+    panel.contentView = nil;
+    [panel close];
+}
+
+int nb_ring_visible(void *handle) {
+    NBMenuPanel *panel = (__bridge NBMenuPanel *)handle;
+    return panel.isVisible && panel.isOnActiveSpace &&
+        (panel.styleMask & NSWindowStyleMaskNonactivatingPanel) &&
+        (panel.collectionBehavior & ringBehavior) == ringBehavior &&
+        panel.level == NSPopUpMenuWindowLevel && panel.contentView.bounds.size.width > 0;
+}
+
+static BOOL loginLaunch;
+static id launchObserver;
+void nb_watch_login(void) {
+    launchObserver = [NSNotificationCenter.defaultCenter
+        addObserverForName:NSApplicationDidFinishLaunchingNotification object:nil queue:nil
+        usingBlock:^(NSNotification *notification) {
+            NSAppleEventDescriptor *event = NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
+            loginLaunch = event.eventID == kAEOpenApplication &&
+                [event paramDescriptorForKeyword:keyAEPropData].enumCodeValue == keyAELaunchedAsLogInItem;
+            [NSNotificationCenter.defaultCenter removeObserver:launchObserver];
+            launchObserver = nil;
+        }];
+}
+
+int nb_login_launch(void) { return loginLaunch; }
+int nb_login_status(void) {
+    switch (SMAppService.mainAppService.status) {
+        case SMAppServiceStatusEnabled: return 1;
+        case SMAppServiceStatusRequiresApproval: return 2;
+        case SMAppServiceStatusNotRegistered: return 0;
+        default: return -1;
     }
-    return (window.collectionBehavior & flags) == flags &&
-           window.level == NSPopUpMenuWindowLevel;
+}
+
+int nb_login_set(int enabled) {
+    NSError *error = nil;
+    SMAppService *service = SMAppService.mainAppService;
+    BOOL ok = enabled ? [service registerAndReturnError:&error] : [service unregisterAndReturnError:&error];
+    int status = nb_login_status();
+    return ok || status == 2 ? status : -1;
+}
+
+void nb_login_settings(void) {
+    [SMAppService openSystemSettingsLoginItems];
 }

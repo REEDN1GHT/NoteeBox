@@ -66,6 +66,34 @@ internal sealed class SettingsWindow : Window
         var shortcutHeading = new TextBlock { Text = text["notes.shortcut_title"] };
         shortcutHeading.Classes.Add("label");
         var shortcutSection = new StackPanel { Spacing = 8, Children = { shortcutHeading, shortcutActions, _status, _hookStatus } };
+        if (LoginStartup.Supported)
+        {
+            var login = new CheckBox { Content = text["login.start"] };
+            var approval = MakeButton(text["login.approval"], LoginStartup.OpenLoginSettings);
+            var error = new TextBlock { Text = text["login.error"], TextWrapping = TextWrapping.Wrap };
+            error.Classes.Add("caption");
+            void RefreshLogin(bool? requested = null)
+            {
+                var state = LoginState.Unavailable;
+                try
+                {
+                    state = requested is bool enable ? LoginStartup.Set(enable) : LoginStartup.Read();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    // Explain the failed change and let the next activation refresh the OS state.
+                }
+                login.IsChecked = state == LoginState.On;
+                approval.IsVisible = state == LoginState.Approval;
+                error.IsVisible = state == LoginState.Unavailable;
+            }
+            login.Click += (_, _) => RefreshLogin(login.IsChecked == true);
+            Activated += (_, _) => RefreshLogin();
+            RefreshLogin();
+            shortcutSection.Children.Add(login);
+            shortcutSection.Children.Add(approval);
+            shortcutSection.Children.Add(error);
+        }
         var separator = new Border();
         separator.Classes.Add("rule");
         var menu = MakeButton(text["app.open_menu"], openMenu);

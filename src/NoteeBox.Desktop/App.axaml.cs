@@ -153,8 +153,15 @@ public partial class App : Application
             logger.Dispose();
         };
 
-        if (!Program.Background)
-            ShowSettings();
+        if (OperatingSystem.IsMacOS() && !Program.MacSmokeTest)
+        {
+            // AppKit identifies a login launch during applicationDidFinishLaunching.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!Program.Background && !LoginStartup.LaunchedAtLogin) ShowSettings();
+            }, DispatcherPriority.Background);
+        }
+        else if (!Program.Background) ShowSettings();
         if (Program.MacSmokeTest)
             Dispatcher.UIThread.Post(() => RunMacSmokeTest(desktop), DispatcherPriority.Background);
     }
