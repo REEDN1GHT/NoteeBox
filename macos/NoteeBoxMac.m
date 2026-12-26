@@ -154,10 +154,6 @@ void nb_ring_close(void *handle) {
 
 int nb_ring_visible(void *handle) {
     NBMenuPanel *panel = (__bridge NBMenuPanel *)handle;
-    fprintf(stderr, "Ring visible=%d activeSpace=%d key=%d nonactivating=%d flags=%lu expected=%lu level=%ld expected=%ld width=%f\n",
-        panel.isVisible, panel.isOnActiveSpace, panel.isKeyWindow,
-        (panel.styleMask & NSWindowStyleMaskNonactivatingPanel) != 0, (unsigned long)panel.collectionBehavior,
-        (unsigned long)ringBehavior, (long)panel.level, (long)NSPopUpMenuWindowLevel, panel.contentView.bounds.size.width);
     return panel.isVisible && panel.isOnActiveSpace &&
         (panel.styleMask & NSWindowStyleMaskNonactivatingPanel) &&
         (panel.collectionBehavior & ringBehavior) == ringBehavior &&
