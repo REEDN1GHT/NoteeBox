@@ -51,6 +51,17 @@ for language in ru en; do
   python3 macos/check_app.py "$bin/NoteeBox" "$language" "$stage/probe"
 done
 codesign --verify --deep --strict "$app"
+# Launch Services associates login items with installed bundles, not the staging directory.
+if [[ "$GITHUB_ACTIONS" == "true" ]]; then
+  installed="$HOME/Applications/NoteeBox.app"
+  test ! -e "$installed"
+  mkdir -p "$HOME/Applications"
+  ditto "$app" "$installed"
+  open -n -W --stdout "$stage/login.log" --stderr "$stage/login.err" --env GITHUB_ACTIONS=true \
+    "$installed" --args --language=en --mac-smoke-test --probe-login
+  cat "$stage/login.log" "$stage/login.err"
+  grep -q 'OK Unregister login item' "$stage/login.log"
+fi
 ln -s /Applications "$stage/layout/Applications"
 hdiutil create -quiet -ov -format UDZO -fs HFS+ -volname NoteeBox -srcfolder "$stage/layout" "$out/$name.dmg"
 hdiutil verify "$out/$name.dmg"

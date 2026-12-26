@@ -186,6 +186,7 @@ int nb_login_set(int enabled) {
     NSError *error = nil;
     SMAppService *service = SMAppService.mainAppService;
     BOOL ok = enabled ? [service registerAndReturnError:&error] : [service unregisterAndReturnError:&error];
+    if (!ok) NSLog(@"Login item change failed (%@ %ld)", error.domain, (long)error.code);
     int status = nb_login_status();
     return ok || status == 2 ? status : -1;
 }

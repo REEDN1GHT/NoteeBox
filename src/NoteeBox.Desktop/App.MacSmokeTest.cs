@@ -30,7 +30,6 @@ public partial class App
                     throw new InvalidOperationException("Probe disconnected");
             }
             if (probe) await WaitForProbe("WAIT_FULLSCREEN");
-            Verify(LoginStartup.Read() is LoginState.On or LoginState.Off or LoginState.Approval, "ServiceManagement login status");
             ShowRing(_shortcut.CursorPosition());
             Verify(_ring.IsVisible, "Radial menu");
             await Task.Delay(350);
@@ -58,6 +57,14 @@ public partial class App
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             Verify((await http.GetStringAsync(root)).Contains("board.js"), "Calendar and board HTML");
             Verify((await http.GetStringAsync(new Uri(root, "board.js"))).Contains("NoteeBoxBoard"), "Board script");
+            if (Environment.GetCommandLineArgs().Contains("--probe-login") &&
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+            {
+                Verify(LoginStartup.Read() != LoginState.On, "Clean login profile");
+                var status = LoginStartup.TestRegistration(true);
+                Verify(status is LoginState.On or LoginState.Approval, "Register login item: " + status);
+                Verify(LoginStartup.TestRegistration(false) == LoginState.Off, "Unregister login item");
+            }
             Console.WriteLine("NOTEEBOX_MAC_SMOKE_OK");
             desktop.Shutdown(0);
         }

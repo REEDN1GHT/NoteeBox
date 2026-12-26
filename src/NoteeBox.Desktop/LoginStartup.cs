@@ -41,6 +41,9 @@ internal static class LoginStartup
         return Read();
     }
 
+    internal static LoginState TestRegistration(bool enabled) =>
+        Program.MacSmokeTest ? nb_login_set(enabled ? 1 : 0) : throw new InvalidOperationException();
+
     internal static void OpenLoginSettings() => nb_login_settings();
 
     [DllImport("NoteeBoxMac")] private static extern void nb_watch_login();
