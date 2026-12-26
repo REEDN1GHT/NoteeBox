@@ -2,7 +2,7 @@ name: Windows x64
 
 on:
   push:
-    branches: [main, fix/windows-login-check]
+    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -104,14 +104,32 @@ jobs:
   release-checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.tag.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests/release -p 'test_*.py' -v
+      # A tag created by publishing a manually signed cross-platform draft
+      # already has its assets. Only a new tag needs the Azure publish path.
+      - name: Check whether this release has already been published
+        id: tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')
+          if grep -Fqx -- "$TAG" <<< "$tags"; then
+            echo "Release already published. No new signing or publication requested."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
   authenticode:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'REEDN1GHT/NoteeBox'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'REEDN1GHT/NoteeBox' && needs.release-checks.outputs.publish == 'true'
     needs: [build, release-checks]
     runs-on: windows-2025
     timeout-minutes: 15

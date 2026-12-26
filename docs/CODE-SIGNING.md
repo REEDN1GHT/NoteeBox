@@ -4,7 +4,7 @@
 
 ## Windows installers
 
-Windows builds through 1.1.0 have no Authenticode publisher signature. NoteeBox is seeking free code signing through the [SignPath Foundation](https://signpath.org/). Any future release signed by the Foundation will identify the publisher in its release notes.
+Windows builds through 1.1.1 have no Authenticode publisher signature. NoteeBox is seeking free code signing through the [SignPath Foundation](https://signpath.org/). Any future release signed by the Foundation will identify the publisher in its release notes.
 
 ## In-app updates
 

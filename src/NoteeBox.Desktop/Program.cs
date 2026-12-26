@@ -47,7 +47,10 @@ internal static class Program
         using var instance = new DesktopInstance(DataDirectory);
         Instance = instance;
         if (!instance.IsFirst)
-            return (Background && !quit) || instance.Forward(quit) ? 0 : 1;
+        {
+            if (Background && !quit) return 0;
+            return instance.Forward(quit) ? 0 : 1;
+        }
         return quit ? 0 : BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
     }
 
