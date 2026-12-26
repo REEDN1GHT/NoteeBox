@@ -47,8 +47,9 @@ lipo "$bin/NoteeBox" -verify_arch "$(uname -m)"
 lipo "$bin/libNoteeBoxMac.dylib" -verify_arch "$(uname -m)"
 
 xcrun clang -fobjc-arc -framework AppKit -framework CoreGraphics macos/FullscreenProbe.m -o "$stage/probe"
+smoke=0
 for language in ru en; do
-  python3 macos/check_app.py "$bin/NoteeBox" "$language" "$stage/probe"
+  python3 macos/check_app.py "$bin/NoteeBox" "$language" "$stage/probe" || smoke=1
 done
 codesign --verify --deep --strict "$app"
 # Launch Services associates login items with installed bundles, not the staging directory.
@@ -62,6 +63,7 @@ if [[ "$GITHUB_ACTIONS" == "true" ]]; then
   cat "$stage/login.log" "$stage/login.err"
   grep -q 'OK Unregister login item' "$stage/login.log"
 fi
+test "$smoke" -eq 0
 ln -s /Applications "$stage/layout/Applications"
 hdiutil create -quiet -ov -format UDZO -fs HFS+ -volname NoteeBox -srcfolder "$stage/layout" "$out/$name.dmg"
 hdiutil verify "$out/$name.dmg"

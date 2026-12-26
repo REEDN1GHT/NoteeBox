@@ -124,9 +124,9 @@ void *nb_ring_show(void *handle, double x, double y, double size, RingDismiss di
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
     panel.releasedWhenClosed = NO;
+    panel.floatingPanel = YES;
     panel.collectionBehavior = ringBehavior;
     panel.level = NSPopUpMenuWindowLevel;
-    panel.floatingPanel = YES;
     panel.becomesKeyOnlyIfNeeded = NO;
     panel.hidesOnDeactivate = NO;
     panel.opaque = NO;
@@ -134,6 +134,8 @@ void *nb_ring_show(void *handle, double x, double y, double size, RingDismiss di
     panel.backgroundColor = NSColor.clearColor;
     panel.animationBehavior = NSWindowAnimationBehaviorNone;
     panel.acceptsMouseMovedEvents = YES;
+    view.frame = NSMakeRect(0, 0, size, size);
+    view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     panel.contentView = view;
     panel.dismiss = dismiss;
     [panel makeFirstResponder:view];
@@ -152,6 +154,10 @@ void nb_ring_close(void *handle) {
 
 int nb_ring_visible(void *handle) {
     NBMenuPanel *panel = (__bridge NBMenuPanel *)handle;
+    fprintf(stderr, "Ring visible=%d activeSpace=%d key=%d nonactivating=%d flags=%lu expected=%lu level=%ld expected=%ld width=%f\n",
+        panel.isVisible, panel.isOnActiveSpace, panel.isKeyWindow,
+        (panel.styleMask & NSWindowStyleMaskNonactivatingPanel) != 0, (unsigned long)panel.collectionBehavior,
+        (unsigned long)ringBehavior, (long)panel.level, (long)NSPopUpMenuWindowLevel, panel.contentView.bounds.size.width);
     return panel.isVisible && panel.isOnActiveSpace &&
         (panel.styleMask & NSWindowStyleMaskNonactivatingPanel) &&
         (panel.collectionBehavior & ringBehavior) == ringBehavior &&

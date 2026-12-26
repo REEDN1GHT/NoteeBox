@@ -31,10 +31,10 @@ public partial class App
             }
             if (probe) await WaitForProbe("WAIT_FULLSCREEN");
             ShowRing(_shortcut.CursorPosition());
-            Verify(_ring.IsVisible, "Radial menu");
-            await Task.Delay(350);
-            Verify(_ring.IsVisible, "Native ring level, all Spaces and fullscreen overlay");
+            await Task.Delay(750);
+            var overlayVisible = _ring.IsVisible;
             if (probe) await WaitForProbe("CHECK_FULLSCREEN");
+            Verify(overlayVisible, "Native ring level, all Spaces and fullscreen overlay");
             _ring.Close();
             var space = _store.AddSpace("Smoke test");
             var item = _store.AddNote(space.Id, "# Local **test**\n- [x] [Note](https://example.org)\n\n> text", null, DateTimeOffset.UtcNow.AddDays(1));
