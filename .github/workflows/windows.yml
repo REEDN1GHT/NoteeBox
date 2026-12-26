@@ -2,7 +2,7 @@ name: Windows x64
 
 on:
   push:
-    branches: [main, fix/mac-panel-login]
+    branches: [main, fix/windows-login-check]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -65,6 +65,32 @@ jobs:
           if ((Get-Item 'artifacts/NoteeBox/NoteeBox.exe').VersionInfo.ProductVersion -ne $version) {
             throw 'Incorrect application version'
           }
+
+      - name: Test login options using the installer on an isolated runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $testDir = Join-Path $env:RUNNER_TEMP 'NoteeBox Login Test'
+          function Read-LoginCommand {
+            (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).NoteeBox
+          }
+          function Test-Install([string]$options) {
+            $setup = Start-Process -FilePath 'artifacts/NoteeBox-Setup-win-x64.exe' -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS /DIR="' + $testDir + '" ' + $options)
+            if ($setup.ExitCode) { throw "Setup exit $($setup.ExitCode)" }
+          }
+          function Test-Uninstall {
+            $uninstall = Start-Process -FilePath (Join-Path $testDir 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -WindowStyle Hidden -Wait -PassThru
+            if ($uninstall.ExitCode -or (Read-LoginCommand)) { throw 'Uninstall did not remove the login entry' }
+          }
+          if (Read-LoginCommand) { throw 'Expected a clean CI profile' }
+          Test-Install ''
+          if ((Read-LoginCommand) -ne ('"' + $testDir + '\NoteeBox.exe" --background')) { throw 'Incorrect login command' }
+          Test-Uninstall
+          Test-Install '/MERGETASKS=!login'
+          if (Read-LoginCommand) { throw 'Login task was not deselected' }
+          Test-Install ''
+          if (Read-LoginCommand) { throw 'Upgrade changed the disabled login setting' }
+          Test-Uninstall
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
