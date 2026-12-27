@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using NoteeBox.Desktop.Dashboard;
+using NoteeBox.Desktop.Notes;
 using NoteeBox.Desktop.Data;
 using NoteeBox.Desktop.Updates;
 
@@ -54,6 +55,37 @@ try
         HttpStatusCode.BadRequest, "Preview respects note length");
     Check((await Write(HttpMethod.Post, "api/markdown", markdown, false)).StatusCode == HttpStatusCode.Forbidden,
         "Markdown requires a local request");
+    async Task<TextEdit> Format(FormatRequest selection)
+    {
+        using var response = await Write(HttpMethod.Post, "api/markdown/format", selection);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<TextEdit>())!;
+    }
+
+    var bold = await Format(new("Hi Note", 3, 7, "bold"));
+    Check(bold == new TextEdit(3, 7, "**Note**", 5, 9), "Bold keeps selected text");
+    var plain = await Format(new("Hi **Note**", bold.Anchor, bold.Caret, "bold"));
+    Check(plain == new TextEdit(3, 11, "Note", 3, 7), "Second click removes markup");
+    Check(await Format(new("", 0, 0, "italic")) == new TextEdit(0, 0, "**", 1, 1),
+        "Empty selection inserts a typing position between marks");
+    var tasks = await Format(new("А\r\nБ\r\nВ", 0, 6, "task"));
+    Check(tasks.Value == "- [ ] А\r\n- [ ] Б" && tasks.End == 4, "Multiline CRLF selection excludes next line");
+    Check((await Format(new(tasks.Value, tasks.Anchor, tasks.Caret, "numbered"))).Value == "1. А\r\n2. Б",
+        "Replace list style without stacking prefixes");
+    Check((await Format(new("a\nb", 2, 2, "heading"))) == new TextEdit(2, 3, "# b", 4, 4),
+        "Heading at the start of the second line");
+    Check((await Format(new("word", 0, 4, "link", "https://example.org/a(b)"))).Value ==
+        "[word](https://example.org/a%28b%29)", "Link escapes closing parentheses");
+    var fence = await Format(new("a\nb", 0, 3, "fence"));
+    Check(fence.Value == "\x60\x60\x60\na\nb\n\x60\x60\x60" &&
+        (await Format(new(fence.Value, fence.Anchor, fence.Caret, "fence"))).Value == "a\nb",
+        "Code block preserves line breaks and toggles off");
+    foreach (var request in new FormatRequest[]{
+        new("a", 0, 1, "link", "javascript:alert(1)"), new("a", -1, 1, "bold"),
+        new("a", 0, 2, "code"), new("😀", 0, 1, "bold"),
+        new(new string('t', 20000), 0, 5, "bold"), new("a", 0, 1, "unknown") })
+        Check((await Write(HttpMethod.Post, "api/markdown/format", request)).StatusCode == HttpStatusCode.BadRequest,
+            "Reject invalid " + request.Command + " edit");
     using var create = await Write(HttpMethod.Post, "api/boards", new { name = "Test" });
     create.EnsureSuccessStatusCode();
     var board = (await create.Content.ReadFromJsonAsync<BoardSummary>())!;

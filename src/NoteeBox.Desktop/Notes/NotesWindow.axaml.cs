@@ -37,6 +37,7 @@ public partial class NotesWindow : Window
     {
         _store = store;
         _text = loc;
+        BuildToolbar(loc);
         _space = space;
         LoadEditor(null);
         RefreshRows();
@@ -156,6 +157,8 @@ public partial class NotesWindow : Window
 
     internal void SetPreview(bool preview)
     {
+        LinkBar.IsVisible = false;
+        FormatTools.IsVisible = !preview;
         PreviewScroll.IsVisible = preview;
         NoteText.IsVisible = !preview;
         PreviewButton.Content = _text?[preview ? "notes.write" : "notes.preview"];
@@ -314,17 +317,18 @@ public partial class NotesWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (NoteText.IsFocused && e.Key is Key.B or Key.I &&
+        if (LinkBar.IsVisible && e.Key is Key.Escape or Key.Enter)
+        {
+            e.Handled = true;
+            if (e.Key == Key.Enter) ApplyFormat("link", LinkAddress.Text ?? "");
+            else DismissLink();
+            return;
+        }
+        if (NoteText.IsFocused && e.Key is Key.B or Key.I or Key.K &&
             (e.KeyModifiers == KeyModifiers.Control || e.KeyModifiers == KeyModifiers.Meta))
         {
             e.Handled = true;
-            var mark = e.Key == Key.B ? "**" : "*";
-            var start = Math.Min(NoteText.SelectionStart, NoteText.SelectionEnd);
-            var selection = NoteText.SelectedText ?? "";
-            if ((NoteText.Text?.Length ?? 0) + mark.Length * 2 > NoteText.MaxLength) return;
-            NoteText.SelectedText = mark + selection + mark;
-            NoteText.SelectionStart = start + mark.Length;
-            NoteText.SelectionEnd = start + mark.Length + selection.Length;
+            ApplyFormat(e.Key switch { Key.B => "bold", Key.I => "italic", _ => "link" });
             return;
         }
         if (e.Key == Key.P && e.KeyModifiers.HasFlag(KeyModifiers.Shift) &&

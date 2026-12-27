@@ -279,18 +279,30 @@
     <form id="note-form">
       <header class="dialog-heading">
         <h2 id="note-title"></h2>
+        <button class="button small" id="md-toggle" type="button" data-text="preview" aria-pressed="false"></button>
         <button type="button" class="icon-button" data-close="note-dialog" data-icon="close" data-label="close"></button>
       </header>
       <div class="field md-field">
-        <div class="md-toolbar">
-          <label for="note-body">Markdown</label>
-          <button class="icon-button" type="button" data-format="bold" data-label="bold"><strong>B</strong></button>
-          <button class="icon-button" type="button" data-format="italic" data-label="italic"><em>I</em></button>
-          <button class="icon-button" type="button" data-format="heading" data-label="heading">H</button>
-          <button class="icon-button" type="button" data-format="list" data-label="list" data-icon="list"></button>
-          <button class="icon-button" type="button" data-format="code" data-label="code">&lt;/&gt;</button>
-          <button class="button small" id="md-toggle" type="button" data-text="preview" aria-pressed="false"></button>
+        <div class="md-tools" role="group" data-label="mdtoolbar">
+          <button type="button" class="icon-button" data-format="bold" data-label="mdbold"><strong>B</strong></button>
+          <button type="button" class="icon-button" data-format="italic" data-label="mditalic"><em>I</em></button>
+          <button type="button" class="icon-button" data-format="strike" data-label="mdstrike"><s>S</s></button>
+          <button type="button" class="icon-button" data-format="heading" data-label="mdheading">H1</button>
+          <button type="button" class="icon-button" data-format="subheading" data-label="mdsubheading">H2</button>
+          <button type="button" class="icon-button" data-format="list" data-label="mdlist" data-icon="mdlist"></button>
+          <button type="button" class="icon-button" data-format="numbered" data-label="mdnumbered" data-icon="mdnumbered"></button>
+          <button type="button" class="icon-button" data-format="task" data-label="mdtask" data-icon="mdtask"></button>
+          <button type="button" class="icon-button" data-format="quote" data-label="mdquote" data-icon="mdquote"></button>
+          <button type="button" class="icon-button" data-format="link" data-label="mdlink" data-icon="mdlink"></button>
+          <button type="button" class="icon-button" data-format="code" data-label="mdcode" data-icon="mdcode"></button>
+          <button type="button" class="icon-button" data-format="fence" data-label="mdfence" data-icon="mdfence"></button>
         </div>
+        <div class="md-url" id="md-url" hidden>
+          <input type="text" inputmode="url" autocomplete="off" placeholder="https://" id="md-address" data-label="mdaddress" maxlength="4096">
+          <button type="button" id="md-insert" class="button small primary" data-text="mdinsert"></button>
+          <button type="button" id="md-cancel" class="icon-button" data-label="cancel" data-icon="close"></button>
+        </div>
+        <span id="md-error" class="form-error" role="alert" hidden></span>
         <textarea id="note-body" rows="6" required autofocus maxlength="20000" data-label="noteText"></textarea>
         <div id="md-preview" tabindex="0" aria-live="polite" hidden></div>
       </div>

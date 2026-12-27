@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.8.0" />
+    <Compile Include="../../src/NoteeBox.Desktop/Notes/MarkdownEditing.cs" Link="MarkdownEditing.cs" />
     <Compile Include="../../src/NoteeBox.Desktop/Notes/NoteMarkdown.cs" Link="NoteMarkdown.cs" />
     <Compile Include="../../src/NoteeBox.Desktop/Data/BoardStore.cs" Link="BoardStore.cs" />
     <Compile Include="../../src/NoteeBox.Desktop/Data/BoardWorkspaceData.cs" Link="BoardWorkspaceData.cs" />

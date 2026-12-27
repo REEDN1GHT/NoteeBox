@@ -8,7 +8,7 @@ Desktop notes and reminders with a radial menu at the pointer. Press **Ctrl+Alt+
 
 Choose **Start NoteeBox when I sign in** in Settings to start quietly in the tray or menu bar. Windows Setup selects this by default and remembers your choice on upgrade. Portable builds skip registration. On macOS, move NoteeBox to Applications first, enable the option and approve it in System Settings if prompted.
 
-Use **Preview** to read Markdown and **Edit** to return to the source. Open **Graph** in the local dashboard to see all spaces. Select a space to zoom in or a note to edit it. Connect notes across spaces with shared #tags or a link such as `[[Budget]]` to a unique first line.
+Use the formatting toolbar above the editor to style text, add headings, lists, tasks, quotes, links and code. Ctrl+K (Command+K on Mac) opens the link field. Use **Preview** to read Markdown and **Edit** to return to the source. Open **Graph** in the local dashboard to see all spaces. Select a space to zoom in or a note to edit it. Connect notes across spaces with shared #tags or a link such as `[[Budget]]` to a unique first line.
 
 **macOS 14+ preview** · [Apple Silicon](https://github.com/REEDN1GHT/NoteeBox/releases/latest/download/NoteeBox-macos-arm64.dmg) · [Intel](https://github.com/REEDN1GHT/NoteeBox/releases/latest/download/NoteeBox-macos-x64.dmg). Drag NoteeBox to Applications. Use Control+Option+N for the ring and Command+Enter to save. Updates are manual. The app is ad hoc signed without Developer ID or Apple notarization.
 

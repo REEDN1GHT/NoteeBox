@@ -236,6 +236,8 @@ internal sealed class NotesDashboard(NotesStore store, ILogger<NotesDashboard> l
 
     private void MapNotesApi(RouteGroupBuilder api)
     {
+        api.MapPost("/markdown/format", (FormatRequest input) =>
+            MarkdownEditing.Format(input) is { } edit ? Results.Json(edit) : Results.BadRequest());
         api.MapPost("/markdown", (MarkdownInput input) => input.Text is { Length: <= NotesStore.MaxNoteTextLength }
             ? Results.Json(NoteMarkdown.Parse(input.Text)) : Results.BadRequest());
         api.MapGet("/notes", () => ReadOrChange(() => Results.Json(store.GetSnapshot())));
@@ -326,6 +328,8 @@ internal sealed record NotesApiError(string Error);
 [JsonSerializable(typeof(BoardSummary[]))]
 [JsonSerializable(typeof(NoteSpace))]
 [JsonSerializable(typeof(NoteItem))]
+[JsonSerializable(typeof(FormatRequest))]
+[JsonSerializable(typeof(TextEdit))]
 [JsonSerializable(typeof(MarkdownInput))]
 [JsonSerializable(typeof(List<NoteMarkdown.Line>))]
 [JsonSerializable(typeof(SpaceInput))]

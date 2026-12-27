@@ -1,12 +1,20 @@
-.md-toolbar, .graph-controls, .graph-zoom, .graph-legend, .graph-legend span {
+.graph-controls, .graph-zoom, .graph-legend, .graph-legend span {
   display:flex; align-items:center; gap:8px;
 }
 #note-dialog { width:min(600px, calc(100% - 24px)); }
-.md-toolbar { gap:2px; flex-wrap:wrap; }
-.md-toolbar label { font-size:13px; font-weight:650; margin-right:6px; }
-.md-toolbar .icon-button { font-family:Georgia,serif; font-size:16px; }
-.md-toolbar [data-format=code] { font:600 13px monospace; }
-#md-toggle { margin-left:auto; }
+.md-field { gap:8px; }
+.md-tools, .md-url { display:flex; align-items:center; gap:2px; }
+.md-tools { flex-wrap:wrap; background:var(--page); border-radius:var(--small-radius); padding:3px; }
+.md-tools .icon-button { min-width:32px; width:32px; min-height:32px; padding:3px; font-size:14px; color:var(--text); }
+.md-tools .icon-button:hover:enabled { color:var(--accent); background:var(--surface); }
+.md-tools .icon-button:is([data-format=heading],[data-format=list],[data-format=quote]) { margin-inline-start:6px; }
+.md-tools .icon-button svg { width:18px; height:18px; }
+.md-tools strong, .md-tools em, .md-tools s { font:600 16px Georgia,serif; }
+.md-tools em { font-style:italic; }
+.md-url { gap:6px; }
+.md-url input { flex:1; min-width:0; }
+#md-error { font-weight:400; }
+#md-toggle { margin-left:auto; min-height:34px; }
 #md-toggle[aria-pressed=true] { color:var(--accent); background:var(--surface-alt); }
 #md-preview {
   min-height:156px; max-height:44dvh; overflow:auto; background:var(--page);
@@ -66,14 +74,15 @@
   .graph-controls .search { flex:1; }
   .graph-zoom .icon-button { width:40px; min-height:44px; }
   .graph-legend { padding:10px; }
-  .md-toolbar label { display:none; }
-  .md-toolbar .icon-button { min-height:44px; }
+  #note-title { font-size:18px; }
+  .md-tools { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:0; }
+  .md-tools .icon-button { width:100%; min-height:44px; }
+  .md-tools .icon-button:is([data-format=heading],[data-format=list],[data-format=quote]) { margin-inline-start:0; }
   #graph-stage { height:max(360px,53dvh); }
 }
 @media (max-width:440px) {
   .navigation { width:100%; justify-content:space-between; }
   .navigation .nav-button { flex-direction:column; font-size:12px; padding:4px; }
-  .md-toolbar .icon-button { width:30px; }
 }
 @media (prefers-reduced-motion:reduce) {
   #graph-world > *, #graph-world .halo { transition:none; }

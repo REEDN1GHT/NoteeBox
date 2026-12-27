@@ -65,11 +65,22 @@
               <Button Grid.Column="1" x:Name="PreviewButton" Classes="ghost" Click="TogglePreview"
                       ToolTip.Tip="Markdown" Content="{DynamicResource notes.preview}" />
             </Grid>
+            <StackPanel x:Name="FormatTools" Spacing="6">
+              <Border Background="{DynamicResource NoteCanvas}" CornerRadius="8" Padding="3">
+                <WrapPanel x:Name="FormatBar" />
+              </Border>
+              <Grid x:Name="LinkBar" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" IsVisible="False">
+                <TextBox x:Name="LinkAddress" MaxLength="4096" PlaceholderText="https://"
+                         AutomationProperties.Name="{DynamicResource format.address}" />
+                <Button Grid.Column="1" Classes="primary" Click="InsertLink" Content="{DynamicResource format.insert}" />
+                <Button Grid.Column="2" Classes="ghost" Click="CancelLink" Content="{DynamicResource common.cancel}" />
+              </Grid>
+            </StackPanel>
             <ScrollViewer x:Name="PreviewScroll" IsVisible="False" MinHeight="152" MaxHeight="264"
                           HorizontalScrollBarVisibility="Disabled">
               <StackPanel x:Name="MarkdownPreview" Spacing="8" Margin="4,2,8,2" />
             </ScrollViewer>
-            <TextBox x:Name="NoteText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="152" MaxHeight="264"
+            <TextBox x:Name="NoteText" ClearSelectionOnLostFocus="False" IsInactiveSelectionHighlightEnabled="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="152" MaxHeight="264"
                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                      VerticalContentAlignment="Top" PlaceholderText="{DynamicResource notes.placeholder}"
                      AutomationProperties.Name="{DynamicResource notes.text}" />

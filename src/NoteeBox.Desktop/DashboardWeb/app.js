@@ -2,10 +2,27 @@
 
 const translations = {
   en: {
+    mdbold: "Bold",
+    mditalic: "Italic",
+    mdstrike: "Strikethrough",
+    mdheading: "Heading",
+    mdsubheading: "Subheading",
+    mdlist: "Bullet list",
+    mdnumbered: "Numbered list",
+    mdtask: "Task list",
+    mdquote: "Quote",
+    mdcode: "Code",
+    mdfence: "Code block",
+    mdlink: "Insert link",
+    mdinsert: "Insert",
+    mdaddress: "Link address",
+    mdinvalid: "Enter a URL starting with https:// or http://",
+    mdlimit: "Formatting would exceed the 20,000 character limit.",
+    mdtoolbar: "Formatting",
     graph: "Graph", findNode: "Find a space, note or tag", links: "Links",
     zoomOut: "Zoom out", zoomIn: "Zoom in", fit: "Fit all spaces",
     linkHint: "Connect notes with #tags or [[Note title]]",
-    preview: "Preview", write: "Edit", bold: "Bold", italic: "Italic", heading: "Heading", list: "List", code: "Code",
+    preview: "Preview", write: "Edit",
     version: "Version",
     updates: "Updates",
     updateDetails: "Update status",
@@ -59,10 +76,27 @@ const translations = {
     dayCount: count => count === 1 ? "1 note" : `${count} notes`,
   },
   ru: {
+    mdbold: "Жирный",
+    mditalic: "Курсив",
+    mdstrike: "Зачёркнутый",
+    mdheading: "Заголовок",
+    mdsubheading: "Подзаголовок",
+    mdlist: "Маркированный список",
+    mdnumbered: "Нумерованный список",
+    mdtask: "Список задач",
+    mdquote: "Цитата",
+    mdcode: "Код",
+    mdfence: "Блок кода",
+    mdlink: "Вставить ссылку",
+    mdinsert: "Вставить",
+    mdaddress: "Адрес ссылки",
+    mdinvalid: "Введите адрес, начинающийся с https:// или http://",
+    mdlimit: "После форматирования текст превысит 20 000 символов.",
+    mdtoolbar: "Форматирование",
     graph: "Граф", findNode: "Найти спейс, заметку или тег", links: "Связи",
     zoomOut: "Отдалить", zoomIn: "Приблизить", fit: "Показать все спейсы",
     linkHint: "Связывайте заметки через #теги или [[Название заметки]]",
-    preview: "Просмотр", write: "Править", bold: "Жирный", italic: "Курсив", heading: "Заголовок", list: "Список", code: "Код",
+    preview: "Просмотр", write: "Править",
     version: "Версия",
     updates: "Обновления",
     updateDetails: "Статус обновлений",
@@ -146,6 +180,13 @@ const shapes = {
   left: '<path d="m14 6-6 6 6 6"/>',
   right: '<path d="m10 6 6 6-6 6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  mdlist: '<path d="M9 5 H21 M9 12 H21 M9 19 H21 M3 5 H4 M3 12 H4 M3 19 H4"/>',
+  mdnumbered: '<path d="M10 6 H21 M10 17 H21 M3 4 L5 3 V9 M3 14 Q6 11 6 15 L3 20 H7"/>',
+  mdtask: '<path d="M3 4 H20 V21 H3 Z M7 12 L11 16 L17 9"/>',
+  mdquote: '<path d="M4 13 H9 V19 H3 V13 Q3 7 9 5 M15 13 H20 V19 H14 V13 Q14 7 20 5"/>',
+  mdlink: '<path d="M10 13 Q13 16 16 13 L20 9 Q23 6 20 3 Q17 0 14 3 L11 6 M14 11 Q11 8 8 11 L4 15 Q1 18 4 21 Q7 24 10 21 L13 18"/>',
+  mdfence: '<path d="M2 8 V3 H7 M17 3 H22 V8 M2 16 V21 H7 M17 21 H22 V16 M9 9 L6 12 L9 15 M15 9 L18 12 L15 15"/>',
+  mdcode: '<path d="M7 6 L1 12 L7 18 M17 6 L23 12 L17 18 M14 3 L10 21"/>',
   graph: '<circle cx="6" cy="7" r="3"/><circle cx="18" cy="5" r="2"/><circle cx="15" cy="18" r="3"/><path d="M9 7l7-2M7.8 9.5l5 6M18 7l-2 8"/>',
   fit: '<path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>',
@@ -257,7 +298,7 @@ async function request(path, method = "GET", data) {
     if ([404,409].includes(response.status) && path.startsWith("spaces/"))
       throw new Error(method === "DELETE" ? t.spaceConflict : t.duplicateSpace);
     if ((response.status === 409 || response.status === 404) && path.startsWith("boards/")) throw new Error(t.boardConflict);
-    throw new Error(language === "en" && body?.error ? body.error : t.failed);
+    throw Object.assign(new Error(language === "en" && body?.error ? body.error : t.failed), {status: response.status});
   }
   return response.status === 204 ? undefined : response.json();
 }
