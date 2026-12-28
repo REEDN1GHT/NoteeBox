@@ -1,5 +1,15 @@
 "use strict";
 
+function noteSearchFilter(query) {
+  const normalize = text => text.toLowerCase().replaceAll("ё", "е");
+  const words = normalize(query).match(/\S+/g) ?? [];
+  if (!words.length) return () => true;
+  return text => {
+    const normalized = normalize(text);
+    return words.every(word => normalized.includes(word));
+  };
+}
+
 // Compact, text-only labels for the calendar, graph and two-line list.
 function noteCaption(text, count = 1) {
   const lines = text.split(/\r?\n/).filter(line => line.trim() && !/^\s*```/.test(line));

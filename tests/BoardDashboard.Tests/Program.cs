@@ -35,6 +35,11 @@ try
         Console.WriteLine("OK " + scenario);
     }
 
+    var search = new NoteSearch("  МАЙ\tотче  ");
+    Check(search.Matches("# ОТЧЁТ\n" + new string('x', 500) + " за май"), "Search the full note by unordered words");
+    Check(!search.Matches("Планы на май") && new NoteSearch("отчёт").Matches("Отчет"), "Require every word and fold ё");
+    Check(new NoteSearch("  \t").IsEmpty && new NoteSearch(null).Matches("One"), "Empty search keeps all notes");
+
     using var page = await http.GetAsync("");
     Check(page.IsSuccessStatusCode && page.Headers.Contains("Content-Security-Policy") &&
         (await page.Content.ReadAsStringAsync()).Contains("board.js"), "Production dashboard HTML and CSP");

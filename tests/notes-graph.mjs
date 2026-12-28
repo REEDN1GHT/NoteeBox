@@ -3,7 +3,12 @@ import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 
 const load = name => readFileSync(new URL("../src/NoteeBox.Desktop/DashboardWeb/" + name, import.meta.url), "utf8");
-const { graphData, noteCaption } = runInNewContext(load("notes.js") + "\n" + load("graph.js") + "\n({ graphData, noteCaption })");
+const { graphData, noteCaption, noteSearchFilter } = runInNewContext(load("notes.js") + "\n" + load("graph.js") + "\n({ graphData, noteCaption, noteSearchFilter })");
+const matches = noteSearchFilter("  МАЙ\tотче  ");
+assert(matches("# ОТЧЁТ\n" + "x".repeat(500) + " за май"));
+assert(!matches("Планы на май"));
+assert(noteSearchFilter("отчёт")("Отчет"));
+assert(noteSearchFilter(" \t ")("One"));
 const spaces = ["work", "home", "empty"].map(id => ({ id, name:id }));
 const notes = [
   ["work", "# **Проект**\n#Дизайн #дизайн"],

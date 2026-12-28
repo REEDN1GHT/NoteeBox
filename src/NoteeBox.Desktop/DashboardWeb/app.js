@@ -631,12 +631,13 @@ function hasPendingReminder(note) {
 }
 
 function renderNotes(notes) {
-  const search = byId("search").value.trim().toLocaleLowerCase(language);
+  const search = byId("search").value.trim();
+  const matches = noteSearchFilter(search);
   const status = byId("status").value;
   const filtered = notes.filter(note => {
     if (status === "unread" && note.isRead || status === "read" && !note.isRead) return false;
     if (status === "reminders" && !hasPendingReminder(note)) return false;
-    return note.text.toLocaleLowerCase(language).includes(search);
+    return matches(note.text);
   });
   filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   renderList("all-notes", filtered, search || status !== "all" ? t.emptySearch : t.emptyNotes, note => {
@@ -1145,6 +1146,25 @@ byId("notes-view").addEventListener("click", () => setView("notes"));
 byId("go-today").addEventListener("click", () => selectDate(new Date()));
 byId("previous-month").addEventListener("click", () => moveMonth(-1));
 byId("next-month").addEventListener("click", () => moveMonth(1));
+document.addEventListener("keydown", event => {
+  if (currentView !== "notes" || document.querySelector("dialog[open]") || event.defaultPrevented) return;
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyF") {
+    event.preventDefault();
+    byId("search").focus();
+    byId("search").select();
+  }
+});
+byId("search").addEventListener("keydown", event => {
+  if (event.isComposing) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    byId("search").value = "";
+    renderNotes(visibleNotes());
+  } else if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    byId("all-notes").querySelector(".note-open")?.click();
+  }
+});
 byId("search").addEventListener("input", () => renderNotes(visibleNotes()));
 byId("status").addEventListener("change", () => renderNotes(visibleNotes()));
 byId("add-note").addEventListener("click", () => snapshot.spaces.length ? openNote() : openSpace());

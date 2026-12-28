@@ -23,6 +23,7 @@ public partial class NotesWindow : Window
         NoteText.MaxLength = NotesStore.MaxNoteTextLength;
         Opened += (_, _) => NoteText.Focus();
         Activated += (_, _) => RefreshRows(reloadCleanEditor: true);
+        SearchBox.TextChanging += (_, _) => ApplySearch();
         NoteText.TextChanged += (_, _) => EditChanged();
         HasSchedule.IsCheckedChanged += (_, _) => EditChanged();
         HasReminder.IsCheckedChanged += (_, _) => EditChanged();
@@ -46,13 +47,13 @@ public partial class NotesWindow : Window
     internal void SelectNote(Guid id)
     {
         RefreshRows(reloadCleanEditor: true);
-        if (_selectedNote?.Id == id)
+        if (_rows.FirstOrDefault(row => row.Note.Id == id) is not { } row || !TryLeaveEditor(id))
             return;
-        if (TryLeaveEditor(id) && _rows.FirstOrDefault(row => row.Note.Id == id) is { } row)
-        {
+        if (!NoteList.Items.Contains(row))
+            SearchBox.Clear();
+        if (_selectedNote?.Id != id)
             LoadEditor(row.Note);
-            SelectCurrentRow();
-        }
+        SelectCurrentRow();
     }
 
     internal void RefreshSynced() => RefreshRows(reloadCleanEditor: true);
@@ -80,17 +81,43 @@ public partial class NotesWindow : Window
                 .ToArray();
 
             if (reloadCleanEditor && _selectedNote is { } selected && !EditorChanged())
-                LoadEditor(_rows.FirstOrDefault(row => row.Note.Id == selected.Id)?.Note);
+            {
+                var latest = _rows.FirstOrDefault(row => row.Note.Id == selected.Id)?.Note;
+                if (latest != selected)
+                {
+                    var searching = SearchBox.IsFocused;
+                    LoadEditor(latest);
+                    if (searching) SearchBox.Focus();
+                }
+            }
 
-            _updatingSelection = true;
-            NoteList.ItemsSource = _rows;
-            Empty.IsVisible = _rows.Count == 0;
-            NoteList.IsVisible = !Empty.IsVisible;
-            SelectCurrentRow();
+            ApplySearch();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             SetStatus("notes.read_error", error: true);
+        }
+    }
+
+    private void ApplySearch()
+    {
+        var search = new NoteSearch(SearchBox.Text);
+        var visible = search.IsEmpty ? _rows : _rows.Where(row => search.Matches(row.Note.Text)).ToArray();
+        Empty.Text = _text?[_rows.Count == 0 ? "notes.empty" : "notes.no_matches"];
+        Empty.IsVisible = visible.Count == 0;
+        NoteList.IsVisible = !Empty.IsVisible;
+        SelectCurrentRow(visible);
+    }
+
+    private void SelectCurrentRow(IReadOnlyList<NotesRow>? visible = null)
+    {
+        // Filtering can hide the open note. Keep the editor and its draft intact.
+        _updatingSelection = true;
+        try
+        {
+            if (visible is not null)
+                NoteList.ItemsSource = visible;
+            NoteList.SelectedItem = NoteList.Items.OfType<NotesRow>().FirstOrDefault(row => row.Note.Id == _selectedNote?.Id);
         }
         finally
         {
@@ -98,11 +125,10 @@ public partial class NotesWindow : Window
         }
     }
 
-    private void SelectCurrentRow()
+    private void OnClearSearch(object? sender, RoutedEventArgs e)
     {
-        _updatingSelection = true;
-        NoteList.SelectedItem = _rows.FirstOrDefault(row => row.Note.Id == _selectedNote?.Id);
-        _updatingSelection = false;
+        SearchBox.Clear();
+        SearchBox.Focus();
     }
 
     private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -119,6 +145,7 @@ public partial class NotesWindow : Window
     {
         if (!TryLeaveEditor(null))
             return;
+        SearchBox.Clear();
         if (_selectedNote is not null)
         {
             LoadEditor(null);
@@ -317,7 +344,30 @@ public partial class NotesWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (LinkBar.IsVisible && e.Key is Key.Escape or Key.Enter)
+        if (e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
+        {
+            e.Handled = true;
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+            return;
+        }
+        if (SearchBox.IsFocused && e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            SearchBox.Clear();
+            return;
+        }
+        if (SearchBox.IsFocused && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            if (NoteList.ItemCount > 0 && NoteList.Items[0] is NotesRow first && TryLeaveEditor(first.Note.Id))
+            {
+                NoteList.SelectedIndex = 0;
+                SetPreview(false);
+            }
+            return;
+        }
+        if (LinkBar.IsVisible && e.Key is Key.Escape or Key.Enter && !SearchBox.IsFocused)
         {
             e.Handled = true;
             if (e.Key == Key.Enter) ApplyFormat("link", LinkAddress.Text ?? "");
